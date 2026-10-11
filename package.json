@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test": "node --experimental-strip-types scripts/billing-selftest.ts",
     "test:billing": "node --experimental-strip-types scripts/billing-selftest.ts",
+    "typecheck": "tsc -b",
     "check:prod": "vite build && node scripts/check-no-dev.mjs"
   },
   "dependencies": {

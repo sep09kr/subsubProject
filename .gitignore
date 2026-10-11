@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# ตัวแปรลับ (LIFF/Backend URL/secret) — ห้าม commit ยกเว้นไฟล์ตัวอย่าง
+.env
+.env.*
+!.env.example
+coverage
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -8,11 +8,14 @@
    ===================================================================== */
 import { Suspense, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { DB, deriveStatus, priceInfo } from '../db';
-import type { GroupDetail, MemberWithDetail, BillingInfo, UiStatus, Payment } from '../types';
-import { Icon, NavBar, useToast, CategoryIcon, baht, baht2 } from '../ui';
+import { api } from '../api';
+import type { MemberWithDetail, BillingInfo, UiStatus, Payment } from '../shared/types';
+import { priceInfo } from '../shared/billing';
+import { fmtDateTH, fmtDateTimeTH } from '../shared/date';
+import { Icon, NavBar, useToast, useGuard, CategoryIcon, baht, baht2 } from '../ui';
 import { todayTH } from '../lib/clock';
-import { fmtDateTH, fmtDateTimeTH } from '../lib/date';
+import { deriveStatus, cycleUnit } from '../lib/display';
+import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
 
 const UI_STATUS: Record<UiStatus, { pill: string; cls: string }> = {
@@ -49,10 +52,16 @@ export default function DetailPage() {
   const navigate = useNavigate();
   const { show, node: toast } = useToast();
 
-  const [g, setG] = useState<GroupDetail | null>(null);
-  const [bill, setBill] = useState<BillingInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy, guard } = useGuard(show);
+
+  const load = useCallback(async () => {
+    const [group, bill] = await Promise.all([api.getGroup(id), api.billingInfo(id)]);
+    return { group, bill };
+  }, [id]);
+  const { data, loading, reload } = useLoader(load);
+  const g = data?.group ?? null;
+  const bill = data?.bill ?? null;
+  const isHost = !!g && g.user_id === api.me().user_id;
 
   // modal states
   const [slip, setSlip] = useState<SlipTarget>(null);              // ดูสลิป/ประวัติ (+อนุมัติ/ปฏิเสธถ้ารอตรวจ)
@@ -61,19 +70,10 @@ export default function DetailPage() {
   const [reason, setReason] = useState<string | null>(null);
   const [delGroup, setDelGroup] = useState(false);
 
-  const reload = useCallback(async () => {
-    const data = await DB.getGroup(id);
-    setG(data);
-    setBill(DB.billingInfo(id));
-    setLoading(false);
-  }, [id]);
-
-  useEffect(() => { reload(); }, [reload]);
-
-  /* Role guard: หน้านี้เป็นของ Host เท่านั้น — ไม่ใช่โฮสต์ → หน้า Member (อ่านอย่างเดียว) */
+  /* Role guard: หน้านี้เป็นของ Host เท่านั้น — ไม่ใช่โฮสต์ → หน้า Member (สิทธิ์จริงบังคับที่ API) */
   useEffect(() => {
-    if (g && DB.me().user_id !== g.user_id) navigate('/member/group/' + id, { replace: true });
-  }, [g, id, navigate]);
+    if (g && !isHost) navigate('/member/group/' + id, { replace: true });
+  }, [g, isHost, id, navigate]);
 
   if (loading) return <div className="phone"><main className="screen"><div className="wrap"><div className="skel" style={{ height: 120 }} /></div></main></div>;
   if (!g) return (
@@ -83,6 +83,8 @@ export default function DetailPage() {
         <button className="btn primary" style={{ maxWidth: 200, margin: '0 auto' }} onClick={() => navigate('/groups')}>กลับหน้ากลุ่ม</button>
       </div></main></div>
   );
+  // [Medium] ไม่ render UI ของโฮสต์ให้คนที่ไม่ใช่โฮสต์เห็นแม้แต่เฟรมเดียวก่อน redirect
+  if (!isHost) return <div className="phone"><main className="screen"><div className="wrap"><div className="skel" style={{ height: 120 }} /></div></main></div>;
 
   const today = todayTH();
   const freeSeats = g.max_slots - g.seatsUsed;
@@ -90,18 +92,13 @@ export default function DetailPage() {
   const overdueCount = g.members.filter(m => m.bill.phase === 'overdue').length;
 
   /* ---------- actions ---------- */
-  const guard = async (fn: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    try { await fn(); } finally { setBusy(false); }
-  };
   const copyCode = () => { navigator.clipboard?.writeText(g.invite_code); show('คัดลอกรหัส #' + g.invite_code + ' แล้ว ส่งให้เพื่อนทาง LINE ได้เลย'); };
 
   /* [B5] แจ้งเตือนสมาชิกที่ยังไม่จ่าย/ค้างชำระ */
   const remind = (m: MemberWithDetail) => guard(async () => {
-    await DB.remindMember(g.group_id, m.user_id);
+    const ok = await api.remindMember(g.group_id, m.user_id);
     await reload();
-    show('ส่งแจ้งเตือนให้ ' + m.user.display_name + ' รีบชำระแล้ว');
+    show(ok ? 'ส่งแจ้งเตือนให้ ' + m.user.display_name + ' รีบชำระแล้ว' : 'ส่งแจ้งเตือนไม่สำเร็จ');
   });
 
   const openSlip = (m: MemberWithDetail, kind: 'member' | 'request') => {
@@ -112,26 +109,27 @@ export default function DetailPage() {
 
   const approveSlip = () => guard(async () => {
     if (!slip || !viewPayment) return;
-    const r = await DB.approvePayment(viewPayment.payment_id);
+    const r = await api.approvePayment(viewPayment.payment_id);
     const wasReq = slip.kind === 'request';
     closeSlip();
     await reload();
     show(r === 'ok'
       ? (wasReq ? 'อนุมัติแล้ว — สมาชิกใหม่เข้ากลุ่ม แจ้งทาง LINE เรียบร้อย' : 'อนุมัติแล้ว — แจ้งสมาชิกทาง LINE เรียบร้อย')
       : r === 'not_waiting' ? 'สลิปนี้ถูกยกเลิก/ตรวจไปแล้ว — โหลดข้อมูลล่าสุดให้แล้ว'
-        : r === 'full' ? 'อนุมัติไม่ได้ — ที่นั่งเต็มแล้ว' : 'ไม่พบสลิปนี้');
+        : r === 'full' ? 'อนุมัติไม่ได้ — ที่นั่งเต็มแล้ว'
+          : r === 'forbidden' ? 'คุณไม่มีสิทธิ์ตรวจสลิปของกลุ่มนี้' : 'ไม่พบสลิปนี้');
   });
 
   const doReject = () => guard(async () => {
     if (!viewPayment || !reason) { show('เลือกเหตุผลก่อนกดยืนยัน'); return; }
-    const r = await DB.rejectPayment(viewPayment.payment_id, reason);
+    const r = await api.rejectPayment(viewPayment.payment_id, reason);
     closeSlip();
     await reload();
     show(r === 'ok' ? 'ปฏิเสธแล้ว ("' + reason + '") — แจ้งให้ส่งสลิปใหม่ทาง LINE' : 'สลิปนี้ถูกยกเลิก/ตรวจไปแล้ว');
   });
 
   const doDeleteGroup = () => guard(async () => {
-    await DB.deleteGroup(g.group_id);
+    await api.deleteGroup(g.group_id);
     setDelGroup(false);
     show('ปิดกลุ่มแล้ว — แจ้งสมาชิกทุกคนทาง LINE เรียบร้อย');
     setTimeout(() => navigate('/groups'), 900);
@@ -178,7 +176,7 @@ export default function DetailPage() {
             </div>
             <div className="hero-bot">
               <div>
-                <div className="label">ค่าบริการต่อรอบ</div>
+                <div className="label">ค่าบริการต่อ{cycleUnit(g._billing_cycle)}</div>
                 <div className="price"><b>{baht(pInfo.now)}</b><i>บาท</i></div>
               </div>
               <div className="codechip">
@@ -270,7 +268,7 @@ export default function DetailPage() {
         )}
 
         <div className="note">{Icon.info}
-          <p>สมาชิกที่แจ้งออก ไม่ต้องชำระรอบสุดท้าย (ใช้เงินประกันที่วางไว้ตอนแรกเข้าแทน) · สมาชิกที่ค้างชำระเกิน 10 วันจะถูกนำออกอัตโนมัติ และเงินประกันถูกใช้เป็นค่าบริการรอบที่ค้าง</p>
+          <p>สมาชิกที่แจ้งออก ไม่ต้องชำระรอบสุดท้าย (ใช้เงินประกันที่วางไว้ตอนแรกเข้าแทน) · สมาชิกที่ค้างชำระเกิน 10 วันจะถูกนำออกอัตโนมัติ และเงินประกันถูกใช้เป็นค่าบริการรอบที่ค้าง · โฮสต์ไม่สามารถนำสมาชิกออกจากกลุ่มเองได้</p>
         </div>
 
         <div className="actions">

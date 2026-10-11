@@ -5,19 +5,20 @@ LIFF (LINE) subscription cost-sharing app · โค้ดจริง `C:\Users\
 ## 1. Tech Stack & Libraries
 - **Language:** TypeScript 6 (strict: no any, noUnusedLocals/Params)
 - **Framework:** React 19 + Vite 8 · **Routing:** react-router-dom 7 (`createBrowserRouter`)
-- **Charts:** recharts (Dashboard) · **LINE:** `@line/liff` (mock; `liff.init()` ยัง comment ใน `main.tsx`)
+- **Charts:** recharts (Dashboard) · **LINE:** `@line/liff` (`src/lib/liff.ts` — init ก่อนสร้าง Router เมื่อมี `VITE_LIFF_ID`)
 - **Styling:** design system เดียว `src/App.css` (ไม่ใช้ Tailwind) · tokens: `--gold --grad --green --ink --chip --radius`, Noto Sans Thai, phone shell 440px
-- **Data:** `src/db.ts` = localStorage (mirror endpoint NestJS/Prisma อนาคต) · `src/types.ts` = โมเดลตาม Prisma
+- **Data:** `src/api/` = DataSource async (`local.ts` localStorage / `http.ts` backend จริงเมื่อมี `VITE_API_URL`) · `src/shared/types.ts` = โมเดลตาม Data Dictionary v5
 - **Build:** `npm run build` = `tsc -b && vite build` (ต้องรันบน Windows — node_modules มี native binding rolldown ของ win)
 
 ## 2. Project Structure & Flow
-- `src/pages/` ทุกหน้า · `src/ui.tsx` Icon/NavBar/toast/CategoryPicker · `src/db.ts` `src/types.ts` `src/App.css` · `src/components/DatePicker.tsx`
-- `src/lib/` = `date.ts` (วันที่เวลาไทย) · `clock.ts` (นาฬิกากลาง) · `billing.ts` (กฎรอบบิล/ค้างชำระ/ราคา — pure) · `store.ts` (localStorage)
+- `src/pages/` ทุกหน้า · `src/ui/` (components/icons/hooks/format) · `src/components/` (GroupForm, DatePicker, Fatal) · `src/App.css`
+- `src/shared/` = `types.ts` · `date.ts` (เวลาไทย) · `money.ts` (สตางค์) · `billing.ts` (กฎรอบบิล/ค้างชำระ/ราคา/ยอด Dashboard — pure, ใช้ร่วม backend)
+- `src/api/` = `types.ts` (สัญญา) · `local.ts` · `http.ts` · `client.ts` · `errors.ts` · `session.ts` · `src/lib/` = clock · liff · store · slip · validate · display · useLoader
 - `src/dev/` = เครื่องมือทดสอบ/ข้อมูลสาธิตทั้งหมด (โหลดผ่าน `__DEV_TOOLS__` เท่านั้น — ไม่เข้า production)
 - **Routes:** `/service` `/howto` `/sub/:id` `/groups` `/join` `/member/pay` `/member/group` `/member/group/:id` `/create` `/group/:id` `/group/:id/edit` `/dashboard`
 - **Flow Member:** `/join` (รหัส) → `/member/pay` (ยอด pro-rata + สลิป) → `/member/group/:id` (สถานะ/สลิปรอบถัดไป/ออกกลุ่ม)
 - **Flow Host:** `/groups` → `/create` `/group/:id` (จัดการสมาชิก/สลิป) `/edit` `/dashboard`
-- **สถาปัตย์:** `db.ts` = single data layer, ทุกเมธอด map 1:1 กับ endpoint จริง; สถานะการจ่ายทุกที่มาจาก `memberBillStatus()` ตัวเดียว (Host = Member)
+- **สถาปัตย์:** `api` = single data layer (async), ทุกเมธอด map 1:1 กับ endpoint ใน `api/http.ts`; สถานะการจ่ายทุกที่มาจาก `memberBillStatus()` ตัวเดียว (Host = Member)
 
 ## 3. Completed Features
 - **[fix/billing-cycle B1–B13]** บัญชีโอนจาก `group.bankDT` · เวลาไทยทั้งระบบ · วันเริ่มรอบแรก = วันที่สร้างกลุ่ม + วันที่เลือก (ไม่ไหล 31→1/28) · สถานะ window(D-3)/due/overdue(D+5)/เตะอัตโนมัติ(D+10) + Pop-up + นับถอยหลัง · Pending จองที่นั่ง · Host เห็นค้างชำระ + ปุ่มแจ้งเตือน + ดูสลิปจริง/ประวัติ · อนุมัติด้วย payment_id · ราคาใหม่มีผลตามรอบบิล · แยก dev tools ออกจาก production · self-test `npm run test:billing`
@@ -34,12 +35,11 @@ LIFF (LINE) subscription cost-sharing app · โค้ดจริง `C:\Users\
 - **UI** — สี `.duecard` ตรงกับ `.dash-hero` (Services); Host: groups/create/detail/edit/dashboard (donut + bar 6 เดือน)
 
 ## 4. Current In-Progress / ต้องต่อ
-- **ยังไม่ต่อ backend จริง** (NestJS/Prisma) — `db.ts` เป็น facade พร้อม swap localStorage → HTTP
-- **LIFF init ยัง comment** ใน `main.tsx` (mock ME = 'ฉัน') → เปิดจริง + `DB.setMe(profile)` + `.env` `VITE_LIFF_ID`
-- **ไม่มี scheduler/push จริง** — การเตะอัตโนมัติ/ปล่อยที่นั่งทำใน `reconcile()` ตอนเปิดหน้า (backend ต้องทำเป็น cron รายวัน + LINE push แทนปุ่ม 🔔)
-- **field ชั่วคราวยังไม่มีใน Prisma schema:** `Group._billing_cycle _billing_day _created_at _closed_at _deposit _pricing_history` · `Payment._kind _cycle _reject_reason _reviewed_at` · `Member.leaving _leave_effective _waived_cycles _owe_full _reminded_at _removed_reason left_date`
-- **Dead code:** `pages/_deprecated/JoinPage.tsx.bak`
-- **Lint:** `react-refresh/only-export-components` ที่ `MemberUI.tsx` (export `MIcon`/`th2`) — pre-existing, ไม่บล็อก build
+- **ยังไม่ต่อ backend จริง** — ทำ backend ตามสัญญาใน `src/api/http.ts` แล้วตั้ง `VITE_API_URL`
+- **ไม่มี scheduler/push จริง** — งานรายวันอยู่ที่ `runDailyJobs()` ใน `api/local.ts` (backend ต้องทำเป็น cron 00:05 เวลาไทย + LINE push แทนปุ่ม 🔔)
+- **localStorage เต็มแบบเงียบ (บั๊กวิกฤต-4)** — ตั้งใจยังไม่แก้ (หายเองเมื่อใช้ backend; error pipeline `ApiError` เตรียมไว้แล้ว)
+- **ยังติดตั้งแพ็กเกจใหม่ไม่ได้ในรอบแก้นี้** — TanStack Query / Vitest ใช้ `lib/useLoader.ts` + `scripts/billing-selftest.ts` แทนไปก่อน
+- ดูรายการแก้ทั้งหมด: `docs/REVIEW_FIXES_ROUND1.md`
 - **รอตัดสินใจ (privacy):** ตอนนี้ roster โชว์สถานะการจ่ายของสมาชิกคนอื่นให้ member เห็น — จะซ่อนเฉพาะของคนอื่นไหม
 
 ## 5. Coding Rules (ห้ามเปลี่ยน)
@@ -47,5 +47,6 @@ LIFF (LINE) subscription cost-sharing app · โค้ดจริง `C:\Users\
 - **ใช้ `App.css` design system กลางเท่านั้น** — ห้าม re-skin เป็น Tailwind
 - **overwrite ไฟล์เดิมในเครื่องตรง ๆ** และ **อ่านไฟล์เวอร์ชันล่าสุดก่อนแก้เสมอ** (ห้ามสร้างไฟล์ copy/ทางเลือกใหม่)
 - **import CSS ตรง case:** `import './App.css'` (Linux/Vercel case-sensitive)
-- **`db.ts` แต่ละฟังก์ชัน map 1:1 กับ endpoint NestJS/Prisma; `types.ts` ตรง Prisma schema**
+- **`api/types.ts` (DataSource) แต่ละเมธอด map 1:1 กับ endpoint ใน `api/http.ts`; `shared/types.ts` ตรง Data Dictionary**
+- **`src/shared/` ห้าม import React/Vite/DOM/localStorage** (ต้องย้ายไป backend ได้)
 - **ให้โค้ดเต็มไฟล์เวลาแก้** (ไม่ตัดเป็น snippet) และ **ตอบเป็นภาษาไทย**

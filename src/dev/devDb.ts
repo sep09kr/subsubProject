@@ -1,15 +1,16 @@
 /* =====================================================================
    SubSub · ข้อมูลสาธิต + ตัวจำลองฝั่ง Host/Member (DEV ONLY) · dev/devDb.ts   [B11]
    ---------------------------------------------------------------------
-   ย้ายมาจาก db.ts เดิมทั้งหมด (ensureDemoDisney, seedDemoGroup, dev*, payMonthly,
-   createJoinRequest, startNewCycle) — db.ts ของจริงจึงไม่มีโค้ดทดสอบปนอีก
+   จำลอง "อีกฝั่ง" (โฮสต์/สมาชิกคนอื่น) ผ่าน internal ของ api/local.ts ซึ่งไม่ตรวจสิทธิ์
+   ใช้ได้เฉพาะ local mode (ไม่ได้ตั้ง VITE_API_URL)
    ===================================================================== */
-import type { Group, Member, Payment, User, Category, ISODate } from '../types';
+import type { Group, Member, Payment, User, Category, ISODate } from '../shared/types';
 import { read, write, uuid, K } from '../lib/store';
 import { todayTH, nowStamp, DEV_CLOCK_KEY } from '../lib/clock';
-import { addDays, addMonthsKeepDay, parts } from '../lib/date';
-import { memberBillStatus, memberQuote, currentCycleStart } from '../lib/billing';
-import { DB } from '../db';
+import { addDays, addMonthsKeepDay, parts } from '../shared/date';
+import { memberBillStatus, memberQuote, currentCycleStart } from '../shared/billing';
+import { internal } from '../api/local';
+import { session } from '../api/session';
 import { MOCK_HOST_ACCOUNT, DEMO_CODE, DEMO_FULL_CODE } from './mock';
 
 /* ---------------- รูปสลิปตัวอย่าง (SVG data URL) ---------------- */
@@ -35,6 +36,15 @@ export function sampleSlip(amount: string, fromName = 'สมาชิก'): str
 </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+
+/** data URL (SVG ตัวอย่าง) → Blob สำหรับส่งผ่าน API เหมือนรูปจริง */
+function dataUrlToBlob(url: string): Blob {
+  const [head, body] = url.split(',');
+  const type = /data:([^;,]+)/.exec(head)?.[1] ?? 'image/svg+xml';
+  return new Blob([head.includes(';base64') ? atob(body) : decodeURIComponent(body)], { type });
+}
+
+const findGroup = (id: string): Group | undefined => read<Group>('group').find(x => x.group_id === id && !x._closed_at);
 
 /* ---------------- helpers ---------------- */
 function addUser(name: string): string {
@@ -129,23 +139,23 @@ export function resolveDemoCode(normalized: string): Group | null {
 
 /** โฮสต์อนุมัติสลิปที่รอตรวจทั้งหมดของ ME */
 export async function devApproveMine(groupId?: string): Promise<number> {
-  const me = DB.me().user_id;
+  const me = session.me().user_id;
   const waiting = read<Payment>('payment').filter(p => p.user_id === me && p.status === 'Waiting' && (!groupId || p.group_id === groupId));
-  for (const p of waiting) await DB.approvePayment(p.payment_id);
+  for (const p of waiting) internal.approvePayment(p.payment_id);
   return waiting.length;
 }
 
 /** โฮสต์ปฏิเสธสลิปที่รอตรวจของ ME */
 export async function devRejectMine(groupId?: string): Promise<number> {
-  const me = DB.me().user_id;
+  const me = session.me().user_id;
   const waiting = read<Payment>('payment').filter(p => p.user_id === me && p.status === 'Waiting' && (!groupId || p.group_id === groupId));
-  for (const p of waiting) await DB.rejectPayment(p.payment_id, 'ยอดเงินไม่ตรง');
+  for (const p of waiting) internal.rejectPayment(p.payment_id, 'ยอดเงินไม่ตรง');
   return waiting.length;
 }
 
 /** เมมเบอร์ส่งสลิปใหม่หลังถูกปฏิเสธ — สร้างใบ Waiting ใบใหม่ของรอบเดิม (ใบ Rejected เก็บเป็นประวัติ) */
-export function devResubmitMine(groupId?: string): string | null {
-  const me = DB.me().user_id;
+export async function devResubmitMine(groupId?: string): Promise<string | null> {
+  const me = session.me().user_id;
   const payments = read<Payment>('payment');
   const members = read<Member>('member');
   for (const g of read<Group>('group').filter(x => !x._closed_at && (!groupId || x.group_id === groupId))) {
@@ -153,7 +163,7 @@ export function devResubmitMine(groupId?: string): string | null {
     if (!mine) continue;
     const bill = memberBillStatus(g, mine, payments.filter(x => x.group_id === g.group_id && x.user_id === me), todayTH());
     if (bill.slip !== 'Rejected' || !bill.canUpload) continue;
-    const r = DB.submitMemberSlip(g.group_id, sampleSlip(bill.amount.toFixed(2), DB.me().display_name));
+    const r = await internal.submitSlip(g.group_id, me, dataUrlToBlob(sampleSlip(bill.amount.toFixed(2), session.me().display_name)));
     if (r === 'ok') return g.service_name;
   }
   return null;
@@ -164,7 +174,7 @@ export function devExpireMyLeave(): number {
   const members = read<Member>('member');
   let n = 0;
   for (const m of members) {
-    if (m.user_id === DB.me().user_id && m.leaving && !m.left_date) { m._leave_effective = todayTH(); n++; }
+    if (m.user_id === session.me().user_id && m.leaving && !m.left_date) { m._leave_effective = todayTH(); n++; }
   }
   if (n) write<Member>('member', members);
   return n;
@@ -174,7 +184,7 @@ export function devExpireMyLeave(): number {
 
 /** มีคนขอเข้ากลุ่ม + แนบสลิปแรกเข้า (จองที่นั่ง) */
 export function simJoinRequest(groupId: string): 'ok' | 'full' {
-  const g = DB.findGroupById(groupId);
+  const g = findGroup(groupId);
   if (!g) return 'full';
   const used = read<Member>('member').filter(m => m.group_id === groupId && !m.left_date).length;
   if (used >= g.max_slots) return 'full';
@@ -189,7 +199,7 @@ export function simJoinRequest(groupId: string): 'ok' | 'full' {
 
 /** สมาชิกคนแรกที่ถึงรอบต้องจ่าย ส่งสลิปรอบนั้น */
 export function simMemberPay(groupId: string): string | null {
-  const g = DB.findGroupById(groupId);
+  const g = findGroup(groupId);
   if (!g) return null;
   const users = read<User>('user');
   const payments = read<Payment>('payment');
@@ -205,7 +215,7 @@ export function simMemberPay(groupId: string): string | null {
 
 /** สมาชิกคนแรกที่สลิปถูกโฮสต์ปฏิเสธ ส่งสลิปใหม่ (ใช้จากหน้าโฮสต์ — ทดสอบรีวิวสลิปใบใหม่) */
 export function simMemberResubmit(groupId: string): string | null {
-  const g = DB.findGroupById(groupId);
+  const g = findGroup(groupId);
   if (!g) return null;
   const users = read<User>('user');
   const payments = read<Payment>('payment');
@@ -226,7 +236,7 @@ export async function simLeave(groupId: string): Promise<string | null> {
   const users = read<User>('user');
   const m = read<Member>('member').find(x => x.group_id === groupId && !x.left_date && x.role === 'Member' && x.status === 'Active' && !x.leaving);
   if (!m) return null;
-  await DB.requestLeave(groupId, m.user_id);
+  internal.requestLeave(groupId, m.user_id);
   return users.find(u => u.user_id === m.user_id)?.display_name ?? 'สมาชิก';
 }
 
@@ -249,7 +259,7 @@ export function devSeedPrevMonthCompare(dir: 'up' | 'down'): void {
     ],
   };
   const groups = read<Group>('group'); groups.push(g); write<Group>('group', groups);
-  addMember(g.group_id, DB.me().user_id, 'Member', 'Active', twoAgo);
+  addMember(g.group_id, session.me().user_id, 'Member', 'Active', twoAgo);
 }
 
 export function devClearPrevMonthCompare(): void {
@@ -273,5 +283,5 @@ export function devReset(): void {
   Object.values(K).forEach(k => { try { localStorage.removeItem(k); } catch { /* blocked */ } });
   try { localStorage.removeItem('subsub_schema_version'); } catch { /* blocked */ }
   devClock.reset();
-  write<User>('user', [DB.me()]);
+  write<User>('user', [session.me()]);
 }

@@ -8,9 +8,8 @@
    ===================================================================== */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '../ui';
-import { DB } from '../db';
-import { MIcon } from './MemberUI';
+import { Icon, MIcon } from '../ui';
+import { api, errorMessage } from '../api';
 import { DEV_TOOLS, resolveDemoCode } from '../dev';
 
 /* ขั้นตอนขอรหัสจากโฮสต์ (ข้อความจริงของหน้า ไม่ใช่ mock) */
@@ -35,13 +34,15 @@ export default function MemberJoin() {
     setBusy(true);
     try {
       // รหัสจริงจากกลุ่มที่โฮสต์สร้าง → (dev เท่านั้น) รหัสสาธิต
-      const g = DB.findGroupByCode(normalized) ?? await resolveDemoCode(normalized);
+      const g = (await api.findGroupByCode(normalized)) ?? await resolveDemoCode(normalized);
       if (!g) { setError(MSG_WRONG); return; }
-      const st = DB.memberJoinStatus(g.group_id);
+      const st = await api.memberJoinStatus(g.group_id);
       if (st === 'already') { navigate('/member/group/' + g.group_id); return; }
       if (st === 'full') { setError(MSG_FULL); return; }
       if (st === 'notfound') { setError(MSG_WRONG); return; }
       navigate('/member/pay?gid=' + g.group_id);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

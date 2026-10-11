@@ -7,7 +7,7 @@
        → ไฟล์ DevPanel.tsx / devDb.ts / mock.ts ไม่ถูก bundle เลย
    ===================================================================== */
 import { lazy } from 'react';
-import type { Group } from '../types';
+import type { Group } from '../shared/types';
 
 export const DEV_TOOLS: boolean = __DEV_TOOLS__;
 

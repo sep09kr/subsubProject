@@ -1,8 +1,10 @@
-/* SubSub · self-test ของกฎรอบบิล (lib/billing.ts) — รัน: npm run test:billing  (Node 22.6+)
-   ทดสอบ B2/B3/B6/B7/B9/B12 แบบไม่ต้องเปิดเบราว์เซอร์ */
+/* SubSub · self-test ของกฎรอบบิล (src/shared/billing.ts) — รัน: npm run test:billing  (Node 22.6+)
+   ทดสอบ B2/B3/B6/B7/B9/B12 + C1/C2/C3 + เงินสตางค์ แบบไม่ต้องเปิดเบราว์เซอร์ */
 /* eslint-disable @typescript-eslint/no-explicit-any -- fixture แบบย่อเพื่อความกระชับของเทสต์ */
-import { firstBillingDate, cycleStart, cycleIndexAt, nextCycleStart, memberBillStatus, planLeave, memberQuote, pricingAt, upcomingDue } from '../src/lib/billing.ts';
-import { toISODateTH, addMonthsKeepDay } from '../src/lib/date.ts';
+import { firstBillingDate, cycleStart, cycleIndexAt, nextCycleStart, memberBillStatus, planLeave, memberQuote, pricingAt, upcomingDue,
+  rescheduleCycles, cycleAmount, cycleInfo, memberCharges, subscriptionCharges, bucketByMonth, cycleStartsBetween, sharesAt } from '../src/shared/billing.ts';
+import { toISODateTH, addMonthsKeepDay, monthIndex } from '../src/shared/date.ts';
+import { toSatang, splitShare, satangToDecimal } from '../src/shared/money.ts';
 const eq=(a:any,b:any,msg:string)=>{ const ok=JSON.stringify(a)===JSON.stringify(b); console.log((ok?'PASS':'FAIL')+' '+msg+(ok?'':`  got=${JSON.stringify(a)} want=${JSON.stringify(b)}`)); if(!ok) process.exitCode=1; };
 // B6
 eq(toISODateTH(new Date('2026-10-04T18:30:00Z')),'2026-10-05','B6 01:30 Bangkok = 5 Oct');
@@ -77,3 +79,49 @@ eq(s('2027-02-22',[rAr,rBv])[0],'settled','resubmit: อนุมัติ B -> 
 const rBr:any={...rB,status:'Rejected',reviewed_at:'2027-02-22T03:00:00Z'};
 {const b=memberBillStatus(g,m,[rAr,rBr],'2027-02-22');
  eq([b.slip,b.payment?.payment_id,b.canUpload],['Rejected','B',true],'resubmit: ปฏิเสธซ้ำ -> ใช้ใบล่าสุด B + ส่งใหม่ได้อีก');}
+
+// ===== [M-money] เงินเป็นสตางค์ — ผลรวมเท่าราคาเต็มเสมอ เศษตกโฮสต์ =====
+eq([toSatang('419.00'),toSatang('0.1'),toSatang(0.1+0.2),toSatang('12.345')],[41900,10,30,1235],'money: toSatang exact');
+eq(splitShare(10000,3),{member:3333,host:3334},'money: 100/3 -> member 33.33, host 33.34 (sum = 100.00)');
+eq(satangToDecimal(41900),'419.00','money: satang -> DECIMAL string');
+{const gs:any={...g,total_price:'100',max_slots:3}; const sh=sharesAt(gs,'2027-02-20'); eq(sh.member*2+sh.host,10000,'money: shares sum to full price');}
+
+// ===== [C2] อนุมัติช้า: ไม่โดนเตะ/ยึดเงินประกันทันทีที่อนุมัติ =====
+// ขอเข้า 5 ม.ค. (ตัดรอบ 20) โฮสต์อนุมัติ 3 ก.พ. → รอบ 20 ม.ค. ค้าง แต่นับจากวันอนุมัติ
+{const ml:any={...m,joined_date:'2027-01-05',approved_at:'2027-02-03T02:00:00Z'};
+ const gg:any={...g,billing_date:'2026-12-20'};
+ const b=memberBillStatus(gg,ml,[],'2027-02-03');
+ eq([b.phase,b.target,b.dueDate,b.daysLate,b.kickDate],['due','2027-01-20','2027-02-03',0,'2027-02-13'],'C2 approved late -> due from approval day, kick at +10 (not now)');
+ const old:any={...ml,approved_at:null};
+ eq(memberBillStatus(gg,old,[],'2027-02-03').kickDate,'2027-01-30','C2 legacy (no approved_at) behaves as before');}
+
+// ===== [C3] เปลี่ยนวันตัดรอบ → ตารางเดิมเดินต่อ + รอบเชื่อม pro-rata (ไม่มีช่วงฟรี) =====
+{const g0:any={group_id:'g',billing_date:'2027-01-20',_billing_day:20,_billing_cycle:'monthly',total_price:'300',max_slots:3};
+ // วันที่ 25 ต.ค. 2027 เปลี่ยนเป็นวันที่ 5 → ตารางเดิม 20 ต.ค., 20 พ.ย.(รอบเชื่อม 20 พ.ย.–4 ธ.ค.) แล้ว 5 ธ.ค. ตารางใหม่
+ const r=rescheduleCycles(g0,'2027-10-25',{day:5,cycle:'monthly'});
+ const g1:any={...g0,...r};
+ eq(r.billing_date,'2027-12-05','C3 new anchor = 5 Dec');
+ eq(cycleStartsBetween(g1,'2027-10-01','2028-01-31'),['2027-10-20','2027-11-20','2027-12-05','2028-01-05'],'C3 no gap: Oct20, Nov20(bridge), Dec5, Jan5');
+ const bi=cycleInfo(g1,cycleIndexAt(g1,'2027-11-20'));
+ eq([bi.start,bi.end,bi.naturalEnd,bi.partial],['2027-11-20','2027-12-05','2027-12-20',true],'C3 bridge cycle Nov20-Dec5 (natural Dec20)');
+ eq(cycleAmount(g1,'2027-11-20'),50,'C3 bridge priced pro-rata 15/30 x 100 = 50');
+ eq(cycleAmount(g1,'2027-12-05'),100,'C3 new schedule full share');
+ eq(cycleIndexAt(g1,'2027-10-24'),cycleIndexAt(g0,'2027-10-24'),'C3 past cycle indices unchanged');
+ // ยังไม่ถึงรอบแรก (สมาชิกแรกเข้าจ่ายถึง 20 พ.ย. แล้ว) → รอบแรกเดิมกลายเป็นรอบเชื่อม 20 พ.ย.–5 ธ.ค. ไม่มีช่วงฟรี
+ const gn:any={...g0,billing_date:'2027-11-20'};
+ const rn=rescheduleCycles(gn,'2027-11-01',{day:5,cycle:'monthly'});
+ eq([rn.billing_date,rn._cycle_history],['2027-12-05',[{anchor:'2027-11-20',day:20,cycle:'monthly',until:'2027-12-05'}]],'C3 before first cycle -> first cycle becomes bridge (no gap after join pro-rata)');
+ // สมาชิกที่ค้างรอบปัจจุบัน หนี้ไม่หายหลังเปลี่ยนวัน (บั๊กเดิม: anchor ใหม่ทำให้รอบปัจจุบันหายไป)
+ const mm:any={...m,joined_date:'2027-10-01'};
+ eq(memberBillStatus(g1,mm,[],'2027-10-26').target,'2027-10-20','C3 current unpaid cycle still owed after reschedule');}
+
+// ===== [C1] รายปีไม่ถูกนับทุกเดือน =====
+{const gy:any={group_id:'y',billing_date:'2027-03-15',_billing_day:15,_billing_cycle:'yearly',total_price:'1200',max_slots:4};
+ const host:any={member_id:'h',group_id:'y',user_id:'h',joined_date:'2027-03-01',role:'Host',status:'Active'};
+ const ch=memberCharges(gy,host,'2027-01-01','2028-12-31');
+ eq(ch,[{date:'2027-03-15',amount:300},{date:'2028-03-15',amount:300}],'C1 yearly group: host charged once a year (300), not 12x');
+ const by=bucketByMonth(ch); eq([by.get(monthIndex('2027-03-01')),by.get(monthIndex('2027-04-01'))],[300,undefined],'C1 only March has the yearly bill');
+ const sub:any={billing_date:'2027-05-10',_billing_day:10,_billing_cycle:'yearly',price:'999',end_date:null};
+ eq(subscriptionCharges(sub,'2027-01-01','2027-12-31'),[{date:'2027-05-10',amount:999}],'C1 yearly subscription once per year');
+ const pend:any={...host,role:'Member',status:'Pending'};
+ eq(memberCharges(gy,pend,'2027-01-01','2028-12-31'),[],'H3 pending member has no charges');}

@@ -3,14 +3,15 @@
    อ้างอิงดีไซน์ Figma — การ์ดสรุป + แถบหมวดหมู่ + โดนัท + กราฟแท่งย้อนหลัง
    ต่อ DB จริง (ทาง B) — ไม่ใช้ mock, รายปีคิดตามเดือนสะสมจริง
    ===================================================================== */
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, Tooltip,
 } from 'recharts';
-import { DB } from '../db';
-import type { DashboardData, Category } from '../types';
+import { api } from '../api';
+import type { Category } from '../shared/types';
 import { NavBar, useToast, baht, baht2, BrandLogo } from '../ui';
+import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
 
 
@@ -22,27 +23,18 @@ const CAT_COLOR: Record<Category, string> = {
   Other:         '#C9C9C9',
 };
 
-type History = { month: string; total: number }[];
-
 export default function DashboardPage() {
   const { show, node: toast } = useToast();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [history, setHistory] = useState<History>([]);
-  const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'monthly' | 'yearly'>('monthly');
 
-  const reload = async () => {
-    const [d, h] = await Promise.all([DB.getDashboard(), DB.getSpendingHistory()]);
-    setData(d); setHistory(h);
-  };
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      await reload();
-      setLoading(false);
-    })();
+  // [C1] ยอดคิดตาม "วันที่ถูกเรียกเก็บจริง" — รายการรายปีนับเฉพาะเดือนที่ตัดรอบ (ไม่คูณ 12 อีก)
+  const load = useCallback(async () => {
+    const [d, h] = await Promise.all([api.getDashboard(), api.getSpendingHistory()]);
+    return { d, h };
   }, []);
+  const { data: loaded, loading, reload } = useLoader(load);
+  const data = loaded?.d;
+  const history = loaded?.h ?? [];
 
   if (loading || !data) {
     return (
@@ -83,7 +75,7 @@ export default function DashboardPage() {
           <div className="dash-hero">
             <div className="dash-hero-top">
               <span className="dash-hero-label">
-                {view === 'monthly' ? 'ค่าใช้จ่ายเดือนนี้' : 'ค่าใช้จ่ายรายปี'}
+                {view === 'monthly' ? 'ค่าใช้จ่ายเดือนนี้' : 'ค่าใช้จ่ายสะสมปีนี้'}
               </span>
               <div className="dash-toggle">
                 <button aria-pressed={view === 'monthly'} onClick={() => setView('monthly')}>รายเดือน</button>
@@ -101,8 +93,11 @@ export default function DashboardPage() {
             )}
             <div className="dash-hero-divider" />
             <div className="dash-hero-year">
-              {view === 'monthly' ? 'ค่าใช้จ่ายรายปี' : 'ค่าใช้จ่ายเดือนนี้'}
+              {view === 'monthly' ? 'ค่าใช้จ่ายสะสมปีนี้' : 'ค่าใช้จ่ายเดือนนี้'}
               {' '}<b>{baht2(view === 'monthly' ? data.yearTotal : data.monthTotal)} บาท</b>
+            </div>
+            <div className="dash-hero-year">
+              ภาระเฉลี่ยต่อเดือน (รายปี ÷ 12) <b>{baht2(data.monthlyAverage)} บาท</b>
             </div>
           </div>
 

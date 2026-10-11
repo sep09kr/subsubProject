@@ -1,5 +1,5 @@
 /* =====================================================================
-   SubSub · วันที่/เวลาตามเวลาไทย · lib/date.ts                    [B6]
+   SubSub · วันที่/เวลาตามเวลาไทย · shared/date.ts                    [B6]
    ---------------------------------------------------------------------
    ปัญหาเดิม: ใช้ new Date().toISOString().slice(0,10) → ได้วันที่ "UTC"
      • เปิดแอป 00:00–06:59 น. (เวลาไทย) วันที่จะเป็นของเมื่อวาน
@@ -9,7 +9,7 @@
      • คำนวณบวก/ลบวันด้วย Date.UTC ล้วน → ไม่ขึ้นกับ timezone ของเครื่อง
      • แสดงผลด้วย Intl + timeZone เสมอ
    ===================================================================== */
-import type { ISODate } from '../types';
+import type { ISODate } from './types.ts';
 
 export const TZ = 'Asia/Bangkok';
 const DAY_MS = 86_400_000;
@@ -87,3 +87,10 @@ export function fmtDateTimeTH(ts: string): string {
   return d.toLocaleDateString('th-TH', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' })
     + ' · ' + d.toLocaleTimeString('th-TH', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' น.';
 }
+
+/** วันแรก / วันสุดท้ายของเดือนจากดัชนีเดือน (ปี*12 + เดือน0) */
+export const monthStartOf = (idx: number): ISODate => ymd(Math.floor(idx / 12), (((idx % 12) + 12) % 12) + 1, 1);
+export const monthEndOf = (idx: number): ISODate => {
+  const y = Math.floor(idx / 12), m = (((idx % 12) + 12) % 12) + 1;
+  return ymd(y, m, daysInMonth(y, m));
+};

@@ -1,7 +1,7 @@
 /* =====================================================================
    SubSub · กลุ่มที่เข้าร่วม (Member) · pages/MemberGroup.tsx
    ---------------------------------------------------------------------
-   หน้ารายละเอียดกลุ่มฝั่งสมาชิก — สถานะทั้งหมดมาจาก DB.myBill() (lib/billing.ts)
+   หน้ารายละเอียดกลุ่มฝั่งสมาชิก — สถานะทั้งหมดมาจาก api.getMyMembership() (shared/billing.ts)
    ซึ่งเป็นฟังก์ชันเดียวกับที่หน้า Host ใช้ → สองฝั่งเห็นตรงกันเสมอ [B5]
      • pending  : แรกเข้า รอโฮสต์ตรวจสลิป (จองที่นั่งแล้ว) — แก้สลิป/ยกเลิกคำขอได้
      • window   : 3 วันก่อนครบกำหนด → ส่งสลิปรอบใหม่ล่วงหน้าได้          [B3]
@@ -11,18 +11,19 @@
      • leaving  : แจ้งออกแล้ว ใช้งานได้ถึงบิลรอบหน้า                     [B13]
      • ถูกนำออก : แสดงเหตุผล (ค้างชำระ/โฮสต์นำออก/ครบกำหนดออก)
    ===================================================================== */
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { DB, priceInfo, dueText } from '../db';
-import type { GroupDetail, BillStatus, Category } from '../types';
-import { Icon, useToast, NavBar, baht, CategoryIcon } from '../ui';
+import { api, type MyMembershipView } from '../api';
+import type { Category } from '../shared/types';
+import { priceInfo, dueText, isYearly } from '../shared/billing';
+import { fmtDateTH, fmtDateTimeTH } from '../shared/date';
+import { Icon, MIcon, useToast, useGuard, NavBar, baht, th2, CategoryIcon } from '../ui';
+import { validateSlip, compressImage } from '../lib/slip';
 import { todayTH } from '../lib/clock';
-import { fmtDateTH, fmtDateTimeTH } from '../lib/date';
+import { cycleUnit } from '../lib/display';
+import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
-import {
-  MIcon, BankInfoCard, SlipUploader, BottomSheet, ConfirmBody, ResultOverlay, KickCountdown,
-  validateSlip, compressImage, th2,
-} from './MemberUI';
+import { BankInfoCard, SlipUploader, BottomSheet, ConfirmBody, ResultOverlay, KickCountdown } from './MemberUI';
 
 /* สีพื้นไอคอนหมวดหมู่ (ตามหมวดที่เลือกตอนสร้างกลุ่ม) */
 const CAT_COLOR: Record<Category, string> = {
@@ -47,7 +48,6 @@ const STATE_LABEL: Record<CardState, string> = {
 };
 const LEFT_REASON: Record<string, string> = {
   overdue: 'ค้างชำระเกิน 10 วัน ระบบจึงนำคุณออกจากกลุ่มอัตโนมัติ',
-  host: 'โฮสต์นำคุณออกจากกลุ่ม',
   left: 'ครบกำหนดตามที่คุณแจ้งประสงค์ออกจากกลุ่ม',
   closed: 'โฮสต์ปิดกลุ่มนี้แล้ว',
   cancelled: 'คุณยกเลิกคำขอเข้าร่วมกลุ่มนี้แล้ว',
@@ -57,48 +57,31 @@ export default function MemberGroup() {
   const { id: routeId } = useParams();
   const navigate = useNavigate();
   const { show, node: toast } = useToast();
-
-  const [gid, setGid] = useState<string>('');
-  const [g, setG] = useState<GroupDetail | null>(null);
-  const [bill, setBill] = useState<BillStatus | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy, guard } = useGuard(show);
 
   const [slip, setSlip] = useState<File | null>(null);
   const [uploaderKey, setUploaderKey] = useState(0);
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [leaveDone, setLeaveDone] = useState<string | null>(null);
-  const [overduePopup, setOverduePopup] = useState(false);
+  const [popupDismissed, setPopupDismissed] = useState<string | null>(null);   // gid ที่ปิด pop-up ค้างชำระแล้ว
 
-  const reload = useCallback(async (targetId: string) => {
-    const detail = await DB.getGroup(targetId);
-    const b = DB.myBill(targetId);
-    setG(detail);
-    setBill(b);
-    setLoading(false);
-    return b;
-  }, []);
+  /* โหลดทุกอย่างของหน้านี้ในคำขอเดียว (getMyMembership) — ไม่มีการเรียก DB ระหว่าง render อีก [1.4] */
+  const load = useCallback(async (): Promise<{ gid: string; view: MyMembershipView | null }> => {
+    let gid = routeId || '';
+    if (!gid) gid = (await api.getMemberGroups())[0]?.group_id || '';
+    return { gid, view: gid ? await api.getMyMembership(gid) : null };
+  }, [routeId]);
+  const { data, loading, reload } = useLoader(load);
 
-  useEffect(() => {
-    (async () => {
-      let target = routeId || '';
-      if (!target) {
-        const mine = await DB.getMemberGroups();
-        target = mine[0]?.group_id || '';
-      }
-      setGid(target);
-      if (!target) { setLoading(false); return; }
-      const b = await reload(target);
-      // [B2] เข้าหน้ากลุ่มขณะค้างชำระ → Pop-up เตือนให้จ่ายทันที
-      if (b?.phase === 'overdue') setOverduePopup(true);
-    })();
-  }, [routeId, reload]);
-
-  if (loading) {
+  if (loading || !data) {
     return <div className="phone"><main className="mscreen"><div className="skel" style={{ height: 160, marginTop: 20 }} /></main></div>;
   }
 
-  const ended = gid ? DB.myMembershipEnd(gid) : null;
+  const gid = data.gid;
+  const view = data.view;
+  const g = view?.group ?? null;
+  const bill = view?.bill ?? null;
+  const ended = view?.ended ?? null;
   if (!g || !gid || !bill) {
     return (
       <div className="phone">
@@ -125,15 +108,19 @@ export default function MemberGroup() {
     );
   }
 
-  const me = DB.me();
+  const me = api.me();
   const today = todayTH();
   const isPending = bill.phase === 'pending';
   const waiting = bill.slip === 'Waiting';
   const rejected = bill.slip === 'Rejected';
   const isLeaving = !!g.members.find(m => m.user_id === me.user_id)?.leaving;
-  const canCancel = DB.canCancelLeave(gid);
-  const reminder = DB.myReminder(gid);
-  const latestSlip = DB.myLatestSlip(gid);
+  const canCancel = view!.canCancelLeave;
+  const reminder = view!.reminder;
+  const latestSlip = view!.latestSlip;
+  const unit = cycleUnit(g._billing_cycle);
+  // [B2] เข้าหน้ากลุ่มขณะค้างชำระ → Pop-up เตือนให้จ่ายทันที (จนกว่าจะกดปิด)
+  const overduePopup = bill.phase === 'overdue' && popupDismissed !== gid;
+  const closePopup = () => setPopupDismissed(gid);
 
   const cardState: CardState =
     isPending ? (rejected ? 'rejected' : 'pending')
@@ -143,50 +130,45 @@ export default function MemberGroup() {
 
   const info = priceInfo(g, today);
   const slots = Math.max(1, info.slotsNow);
-  const share = info.now / slots;
+  const share = info.share;
 
-  /* ---------- actions (กันกดซ้ำด้วย busy) ---------- */
-  const guard = async (fn: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    try { await fn(); } finally { setBusy(false); }
-  };
+  /* ---------- actions (กันกดซ้ำ + แสดง error ด้วย useGuard) ---------- */
   const submitSlip = () => guard(async () => {
     const v = validateSlip(slip);
     if (!v.ok) { show(v.reason || 'ไฟล์ไม่ถูกต้อง'); return; }
-    const dataUrl = slip ? await compressImage(slip) : '';
-    if (!dataUrl) { show('อ่านรูปสลิปไม่ได้ กรุณาเลือกรูป JPG/PNG ใหม่'); return; }
-    const r = DB.submitMemberSlip(gid, dataUrl);
+    const blob = slip ? await compressImage(slip) : null;
+    if (!blob) { show('อ่านรูปสลิปไม่ได้ กรุณาเลือกรูป JPG/PNG ใหม่'); return; }
+    const r = await api.submitMemberSlip(gid, blob);
     setSlip(null); setUploaderKey(k => k + 1);
-    await reload(gid);
+    await reload();
     show(r === 'ok' ? 'ส่งหลักฐานแล้ว — รอโฮสต์ตรวจสอบ' : 'ตอนนี้ยังส่งสลิปไม่ได้ (ยังไม่ถึงช่วงชำระ หรือมีสลิปรอตรวจอยู่)');
   });
   const cancelSlip = () => guard(async () => {
-    DB.cancelSlip(gid);
+    await api.cancelSlip(gid);
     setSlip(null); setUploaderKey(k => k + 1);
-    await reload(gid);
+    await reload();
     show('ยกเลิกการส่งหลักฐานแล้ว — อัปโหลดสลิปใหม่ได้เลย');
   });
   const cancelJoin = () => guard(async () => {
-    DB.cancelJoin(gid);
+    await api.cancelJoin(gid);
     show('ยกเลิกคำขอเข้ากลุ่มแล้ว — ปล่อยที่นั่งคืนให้กลุ่ม');
     setTimeout(() => navigate('/groups'), 400);
   });
   const doLeave = () => guard(async () => {
     setLeaveConfirm(false);
-    const plan = await DB.requestLeave(gid, me.user_id);
-    await reload(gid);
+    const plan = await api.requestLeave(gid);      // [H2] ไม่ส่ง userId — ระบบใช้ผู้ใช้ที่ล็อกอินอยู่
+    await reload();
     if (plan) setTimeout(() => setLeaveDone(plan.effective), 200);
   });
   const cancelLeave = () => guard(async () => {
-    const r = await DB.cancelLeave(gid, me.user_id);
-    await reload(gid);
+    const r = await api.cancelLeave(gid);
+    await reload();
     show(r === 'ok' ? 'ยกเลิกการแจ้งออกแล้ว — คุณยังเป็นสมาชิกกลุ่มตามปกติ'
       : r === 'expired' ? 'เลยกำหนด 7 วันแล้ว ยกเลิกการแจ้งออกไม่ได้'
         : 'ไม่พบการแจ้งออก');
   });
   const scrollToUpload = () => {
-    setOverduePopup(false);
+    closePopup();
     setTimeout(() => document.getElementById('slip-upload')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   };
 
@@ -260,11 +242,11 @@ export default function MemberGroup() {
           </div>
           <div className="mgprice2">
             <div className="col">
-              <div className="k">ราคาเต็ม/รอบ</div>
+              <div className="k">ราคาเต็ม/{unit}</div>
               <div className="full">{baht(info.now)} <span>บาท</span></div>
             </div>
             <div className="col hi">
-              <div className="k">ยอดที่คุณต้องจ่าย (หาร {slots} คน)</div>
+              <div className="k">ยอดที่คุณต้องจ่าย/{unit} (หาร {slots} คน)</div>
               <div className="v"><b>{baht(share)}</b><span>บาท</span></div>
             </div>
           </div>
@@ -352,8 +334,10 @@ export default function MemberGroup() {
                 <div className="mdue leave">
                   <div className="mdue-top">{Icon.cal}<span>คุณแจ้งประสงค์ออกจากกลุ่มแล้ว</span></div>
                   <span className="mdue-sub">
-                    ใช้งานได้ถึงบิลรอบหน้า ({fmtDateTH(bill.leaveEffective)}) · ไม่ต้องชำระรอบสุดท้าย
-                    เพราะใช้เงินประกันที่วางไว้ตอนแรกเข้าแทน · ที่นั่งจะว่างในวันนั้น
+                    {isYearly(g._billing_cycle)
+                      ? <>ใช้งานได้จนครบปีที่ชำระแล้ว ({fmtDateTH(bill.leaveEffective)}) · ที่นั่งจะว่างในวันนั้น</>
+                      : <>ใช้งานได้ถึงบิลรอบหน้า ({fmtDateTH(bill.leaveEffective)}) · ไม่ต้องชำระรอบสุดท้าย
+                        เพราะใช้เงินประกันที่วางไว้ตอนแรกเข้าแทน · ที่นั่งจะว่างในวันนั้น</>}
                   </span>
                 </div>
                 {canCancel ? (
@@ -411,7 +395,7 @@ export default function MemberGroup() {
 
         {DevPanels && (
           <Suspense fallback={null}>
-            <DevPanels.MemberGroup groupId={gid} show={show} reload={async () => { await reload(gid); }} />
+            <DevPanels.MemberGroup groupId={gid} show={show} reload={reload} />
           </Suspense>
         )}
       </main>
@@ -445,8 +429,8 @@ export default function MemberGroup() {
         message={waiting
           ? 'คุณส่งสลิปแล้ว กำลังรอโฮสต์ตรวจสอบ'
           : `กรุณาชำระ ${th2(bill.amount)} บาท ภายใน ${bill.kickInDays ?? 0} วัน (ก่อน ${fmtDateTH(bill.kickDate)}) มิฉะนั้นระบบจะนำคุณออกจากกลุ่มอัตโนมัติ และเงินประกันจะถูกใช้เป็นค่าบริการรอบที่ค้าง`}
-        action={{ label: waiting ? 'รับทราบ' : 'ชำระเงินตอนนี้', onClick: waiting ? () => setOverduePopup(false) : scrollToUpload }}
-        onClose={() => setOverduePopup(false)}
+        action={{ label: waiting ? 'รับทราบ' : 'ชำระเงินตอนนี้', onClick: waiting ? closePopup : scrollToUpload }}
+        onClose={closePopup}
       />
 
       <NavBar current="group" />
