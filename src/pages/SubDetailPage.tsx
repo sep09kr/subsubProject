@@ -4,13 +4,16 @@
    เปิดจากการแตะการ์ด "เดี่ยว" ในหน้าบริการ (interaction เดียวกับการ์ดกลุ่ม)
    ปุ่ม แก้ไข / ลบ ย้ายมาอยู่ในหน้านี้
    ===================================================================== */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { DB, CATEGORY_LABEL } from '../db';
-import type { Subscription } from '../types';
-import { Icon, NavBar, useToast, CategoryIcon, baht2 } from '../ui';
+import { api } from '../api';
+import { upcomingDue, billingDayOf, isYearly } from '../shared/billing';
+import { fmtDateTH } from '../shared/date';
+import { todayTH } from '../lib/clock';
+import { CATEGORY_LABEL, cycleUnit } from '../lib/display';
+import { useLoader } from '../lib/useLoader';
+import { Icon, NavBar, useToast, useGuard, CategoryIcon, baht2 } from '../ui';
 import AddServiceForm from './AddServiceForm';
-import { fmtDateTH } from '../lib/date';
 
 /* [B6] แสดงวันที่ตามเวลาไทย + วันครบกำหนดถัดไป */
 const thDate = (iso: string) => fmtDateTH(iso);
@@ -20,26 +23,21 @@ export default function SubDetailPage() {
   const navigate = useNavigate();
   const { show, node: toast } = useToast();
 
-  const [sub, setSub] = useState<Subscription | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { busy, guard } = useGuard(show);
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setSub(await DB.getSubscription(id));
-    setLoading(false);
-  }, [id]);
-  useEffect(() => { load(); }, [load]);
+  const load = useCallback(() => api.getSubscription(id), [id]);
+  const { data: sub, loading, reload } = useLoader(load);
 
-  const doDelete = async () => {
+  const doDelete = () => guard(async () => {
     if (!sub) return;
     const name = sub.service_name;
-    await DB.endSubscription(sub.sub_id);   // [#11] ลบ = ซ่อน (ใส่ end_date) ยังนับย้อนหลังใน Dashboard
+    await api.endSubscription(sub.sub_id);   // [#11] ลบ = ซ่อน (ใส่ end_date) ยังนับย้อนหลังใน Dashboard
     setConfirmDel(false);
     show('ลบ “' + name + '” แล้ว');
     setTimeout(() => navigate('/service'), 700);
-  };
+  });
 
   if (loading) {
     return (
@@ -83,7 +81,7 @@ export default function SubDetailPage() {
             <div className="hero-bot">
               <div>
                 <div className="label">ยอดที่ต้องจ่าย (ชำระเอง)</div>
-                <div className="price"><b>{baht2(sub.price)}</b><i>บาท / เดือน</i></div>
+                <div className="price"><b>{baht2(sub.price)}</b><i>บาท / {cycleUnit(sub._billing_cycle)}</i></div>
               </div>
             </div>
           </div>
@@ -92,8 +90,8 @@ export default function SubDetailPage() {
           <div className="dash-card" style={{ marginTop: 20 }}>
             <div className="dash-card-title">ข้อมูลรายการ</div>
             <div className="due"><span>หมวดหมู่</span><b>{CATEGORY_LABEL[sub.category]}</b></div>
-            <div className="due"><span>รอบบิล</span><b>{sub._billing_cycle === 'yearly' ? 'รายปี' : `รายเดือน · ทุกวันที่ ${sub._billing_day ?? Number(sub.billing_date.slice(8, 10))}`}</b></div>
-            <div className="due" style={{ marginBottom: 0 }}><span>ครบกำหนดถัดไป</span><b>{thDate(DB.upcomingDue(sub).date)}</b></div>
+            <div className="due"><span>รอบบิล</span><b>{isYearly(sub._billing_cycle) ? 'รายปี' : `รายเดือน · ทุกวันที่ ${billingDayOf(sub)}`}</b></div>
+            <div className="due" style={{ marginBottom: 0 }}><span>ครบกำหนดถัดไป</span><b>{thDate(upcomingDue(sub, todayTH()).date)}</b></div>
           </div>
 
           {/* actions */}
@@ -112,7 +110,7 @@ export default function SubDetailPage() {
         <AddServiceForm
           editing={sub}
           onClose={() => setEditing(false)}
-          onSaved={async (name) => { setEditing(false); await load(); show('บันทึกการแก้ไข “' + name + '” เรียบร้อย'); }}
+          onSaved={async (name) => { setEditing(false); await reload(); show('บันทึกการแก้ไข “' + name + '” เรียบร้อย'); }}
         />
       )}
 
@@ -123,7 +121,7 @@ export default function SubDetailPage() {
             <h3>ลบรายการนี้?</h3>
             <p className="sub">“{sub.service_name}” จะถูกลบออกจากรายการของคุณ</p>
             <div className="modal-actions">
-              <button className="btn solid-danger" onClick={doDelete}>ลบรายการ</button>
+              <button className="btn solid-danger" disabled={busy} onClick={doDelete}>ลบรายการ</button>
               <button className="btn ghost" onClick={() => setConfirmDel(false)}>ยกเลิก</button>
             </div>
           </div>

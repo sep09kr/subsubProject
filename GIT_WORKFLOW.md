@@ -5,7 +5,7 @@ repo: https://github.com/phasini2546/subsub-frontend
 - เพื่อน : Host Function + Dashboard Function
 
 ## จุดที่ conflict บ่อย (ไฟล์ shared ที่ทั้ง 4 ฟังก์ชันแตะ)
-src/db.ts · src/App.css · src/main.tsx (routes) · src/types.ts · src/ui.tsx
+src/api/ · src/shared/ · src/App.css · src/main.tsx (routes) · src/ui/
 > เคล็ดลับ: แต่ละฟีเจอร์เขียนเพิ่มในบล็อกคอมเมนต์ของตัวเอง (append-only) → conflict มักเป็นแบบ "เก็บทั้งสองฝั่ง" แก้ง่าย
 
 ## 0) สำรองงานก่อน (ทำทันที)
@@ -19,7 +19,7 @@ git push -u origin backup/subsub-2026-09-23      # เก็บบน remote เ
 ```
 
 ## 1) ตั้งหลัก main ให้เป็น Base เดียวกัน
-ให้ main เป็น "โครงกลางที่ build ผ่าน" (design system App.css, db.ts, types.ts, ui.tsx, main.tsx โครง route)
+ให้ main เป็น "โครงกลางที่ build ผ่าน" (design system App.css, src/api/, src/shared/, src/ui/, main.tsx โครง route)
 ทุก feature แตกจาก **commit เดียวกันของ main** เพื่อให้ไฟล์ shared ต่างกันน้อยที่สุด
 ```
 git checkout main
@@ -43,16 +43,16 @@ git rebase origin/main        # ดึงของที่ merge เข้า m
 ## 4) ลำดับ Merge (ไล่ทีละอัน ไม่ merge พร้อมกัน)
 รวมทีละ branch แล้วให้ที่เหลือ rebase ตาม เพื่อให้ diff เล็กลงเรื่อย ๆ
 1. feature/main-menu → main   (แตะ shared น้อยสุด: ServicesPage + บล็อก CSS ของตัวเอง)
-2. feature/host      → main   (เพื่อน rebase ก่อน, resolve db.ts/App.css)
-3. feature/member    → main   (rebase ก่อน — เป็นเจ้าของ member block ใน db.ts/App.css)
+2. feature/host      → main   (เพื่อน rebase ก่อน, resolve src/api/local.ts/App.css)
+3. feature/member    → main   (rebase ก่อน — เป็นเจ้าของ member block ใน src/api/local.ts/App.css)
 4. feature/dashboard → main   (rebase ก่อน)
 > เปิดเป็น Pull Request ทีละอัน, review, merge, แล้วคนอื่น `git rebase origin/main` ทันที
 
 ## 5) เวลา conflict ที่ไฟล์ shared
-- App.css / db.ts : ปกติเป็นการ "เพิ่มบล็อกใหม่คนละที่" → เลือก **เก็บทั้งสองฝั่ง** (both)
+- App.css / src/api/local.ts : ปกติเป็นการ "เพิ่มบล็อกใหม่คนละที่" → เลือก **เก็บทั้งสองฝั่ง** (both)
 - main.tsx routes : เพิ่ม route คนละบรรทัด → เก็บทั้งสองฝั่ง
-- types.ts        : ถ้าแก้ field ของ interface เดียวกัน → คุยกันก่อน commit
-- แก้ signature ของเมธอด db.ts ที่ใช้ร่วม → แจ้งทีมก่อนเสมอ
+- shared/types.ts : ถ้าแก้ field ของ interface เดียวกัน → คุยกันก่อน commit
+- แก้ signature ของ DataSource (src/api/types.ts) → แจ้งทีมก่อนเสมอ
 ```
 # หลัง resolve
 git add <file> ; git rebase --continue   # (หรือ git commit ถ้า merge)

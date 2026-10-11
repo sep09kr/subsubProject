@@ -7,7 +7,7 @@
      onChange — คืนค่า YYYY-MM-DD เมื่อเลือกวัน
    ===================================================================== */
 import { useState, useRef, useEffect } from 'react';
-import { fmtDateTH } from '../lib/date';
+import { fmtDateTH } from '../shared/date';
 import { todayTH } from '../lib/clock';
 
 /* [B6] แปลง 'YYYY-MM-DD' เป็น Date แบบ local (ไม่ผ่าน UTC) → วันไม่เลื่อนในทุก timezone */
@@ -29,13 +29,13 @@ export default function DatePicker({ value, onChange, invalid }: {
 
   const selected = value ? localDate(value) : null;
 
-  // ปิดเมื่อคลิกนอกกล่อง
+  // ปิดเมื่อแตะ/คลิกนอกกล่อง — ใช้ pointerdown ให้ทำงานทั้งเมาส์และนิ้ว (LIFF บนมือถือ) [Medium]
   useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
+    const onDoc = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
     };
-    if (open) document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    if (open) document.addEventListener('pointerdown', onDoc);
+    return () => document.removeEventListener('pointerdown', onDoc);
   }, [open]);
 
   const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();

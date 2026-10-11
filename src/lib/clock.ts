@@ -5,8 +5,8 @@
      • Production : เวลาจริงเสมอ (import.meta.env.DEV = false → โค้ดเลื่อนเวลาถูกตัดทิ้งตอน build)
      • Dev        : เลื่อนวันจำลองได้จาก DevPanel (ทดสอบขึ้นรอบใหม่/ค้างชำระ/เตะออก โดยไม่ต้องรอจริง)
    ===================================================================== */
-import { toISODateTH } from './date';
-import type { ISODate } from '../types';
+import { toISODateTH } from '../shared/date';
+import type { ISODate } from '../shared/types';
 
 /** key ที่ DevPanel ใช้เก็บจำนวนวันที่เลื่อน (dev เท่านั้น) */
 export const DEV_CLOCK_KEY = 'subsub_dev_day_offset';

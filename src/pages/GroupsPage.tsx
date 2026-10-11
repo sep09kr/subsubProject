@@ -1,17 +1,18 @@
 /* =====================================================================
    SubSub · หน้ากลุ่ม (รายการ + empty) · pages/GroupsPage.tsx
    แปลงจาก groups.html + groups.js — รองรับ 2 โรล (host/member)
-     • HOST   : กลุ่มที่ฉันเป็นเจ้าของ (จาก DB.getMyGroups)
-     • MEMBER : การ์ดกลุ่มที่ฉันเข้าร่วม (จาก DB.getMemberGroups) —
+     • HOST   : กลุ่มที่ฉันเป็นเจ้าของ (จาก api.getMyGroups)
+     • MEMBER : การ์ดกลุ่มที่ฉันเข้าร่วม (จาก api.getMemberGroups) —
                 โชว์ราคาเต็ม + ราคาหารต่อหัว + สถานะ (รอตรวจสอบ/ACTIVE)  (ข้อ 6,8)
    ===================================================================== */
-import { useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DB, priceInfo } from '../db';
+import { api } from '../api';
+import { priceInfo, upcomingDue } from '../shared/billing';
+import { fmtDateTH } from '../shared/date';
 import { todayTH } from '../lib/clock';
-import { fmtDateTH } from '../lib/date';
-import type { MemberGroupRow } from '../db';
-import type { GroupRow, Role } from '../types';
+import { cycleUnit } from '../lib/display';
+import { useLoader } from '../lib/useLoader';
 import { Icon, NavBar, useToast, CategoryIcon, baht, BrandLogo } from '../ui';
 
 type TabRole = 'host' | 'member';
@@ -20,21 +21,16 @@ export default function GroupsPage() {
   const navigate = useNavigate();
   const { show, node: toast } = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [hostRows, setHostRows] = useState<GroupRow[]>([]);
-  const [memberRows, setMemberRows] = useState<MemberGroupRow[]>([]);
   const [tab, setTab] = useState<TabRole>('host');
 
-  /* โหลดกลุ่มของฉัน: HOST จาก DB, MEMBER จาก store ฝั่งสมาชิก */
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const all = await DB.getMyGroups();          // GET /api/my-groups
-      setHostRows(all.filter(g => g.role === ('Host' as Role)));
-      setMemberRows(await DB.getMemberGroups());
-      setLoading(false);
-    })();
+  /* โหลดกลุ่มของฉัน: HOST (GET /api/my-groups) + MEMBER (GET /api/my-groups?role=member) */
+  const load = useCallback(async () => {
+    const [all, memberRows] = await Promise.all([api.getMyGroups(), api.getMemberGroups()]);
+    return { hostRows: all.filter(g => g.role === 'Host'), memberRows };
   }, []);
+  const { data, loading } = useLoader(load);
+  const hostRows = data?.hostRows ?? [];
+  const memberRows = data?.memberRows ?? [];
 
   const copyCode = (code: string) => {
     navigator.clipboard?.writeText(code);
@@ -101,10 +97,10 @@ export default function GroupsPage() {
                 </div>
                 <div className="gbot">
                   <span className="seats">สมาชิกปัจจุบัน <b>{g.memberCount}/{g.max_slots}</b> คน</span>
-                  <span className="amt">{baht(priceInfo(g, todayTH()).now)} บาท</span>
+                  <span className="amt">{baht(priceInfo(g, todayTH()).now)} บาท/{cycleUnit(g._billing_cycle)}</span>
                 </div>
                 {isHost && (() => {
-                  const due = DB.upcomingDue(g);   // [B6/B7] วันตัดรอบถัดไปตามเวลาไทย
+                  const due = upcomingDue(g, todayTH());   // [B6/B7] วันตัดรอบถัดไปตามเวลาไทย
                   const days = due.days;
                   const msg = days === 0 ? 'วันนี้เป็นวันตัดรอบบิล'
                     : `รอบบิลถัดไป ${fmtDateTH(due.date, { year: false })} · อีก ${days} วัน`;
@@ -154,7 +150,7 @@ export default function GroupsPage() {
                     <span className={'badge ' + badge.cls}>{badge.text}</span>
                   </div>
                   <div className="gbot">
-                    <span className="seats">ยอดที่คุณต้องจ่าย/เดือน</span>
+                    <span className="seats">ยอดที่คุณต้องจ่าย/{cycleUnit(c.billing_cycle)}</span>
                     <span className="mshare">{baht(c.share)} <small>บาท</small></span>
                   </div>
                 </div>

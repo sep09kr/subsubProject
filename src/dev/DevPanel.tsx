@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { todayTH } from '../lib/clock';
-import { fmtDateTH } from '../lib/date';
+import { fmtDateTH } from '../shared/date';
 import {
   devClock, devReset, ensureDemoDisney, ensureDemoFull, ensureMidCycleDemo,
   devApproveMine, devRejectMine, devResubmitMine, devExpireMyLeave, simJoinRequest, simMemberPay, simMemberResubmit, simLeave,
@@ -70,7 +70,7 @@ export function ServicesDevPanel(props: DevProps) {
       <button onClick={async () => { const n = await devRejectMine(); await reload(); show(n ? `โฮสต์ปฏิเสธสลิปของคุณ ${n} รายการ` : 'ไม่มีสลิปรอตรวจ'); }}>
         ⑤ จำลอง: โฮสต์ปฏิเสธสลิปที่รอตรวจของฉัน
       </button>
-      <button onClick={async () => { const s = devResubmitMine(); await reload(); show(s ? `ส่งสลิปใหม่ของ ${s} แล้ว — รอโฮสต์ตรวจอีกครั้ง` : 'ยังไม่มีสลิปที่ถูกปฏิเสธให้ส่งใหม่ (กด ⑤ ก่อน)'); }}>
+      <button onClick={async () => { const s = await devResubmitMine(); await reload(); show(s ? `ส่งสลิปใหม่ของ ${s} แล้ว — รอโฮสต์ตรวจอีกครั้ง` : 'ยังไม่มีสลิปที่ถูกปฏิเสธให้ส่งใหม่ (กด ⑤ ก่อน)'); }}>
         ↻ จำลอง: ส่งสลิปใหม่หลังถูกปฏิเสธ
       </button>
       <button onClick={async () => { const n = devExpireMyLeave(); await reload(); show(n ? 'ถึงวันออกจริงแล้ว — slot ว่าง' : 'ยังไม่มีคำขอออก'); }}>
@@ -92,7 +92,7 @@ export function MemberGroupDevPanel(props: DevProps) {
       <DevClockBar {...props} />
       <button onClick={async () => { const n = await devApproveMine(groupId); await reload(); show(n ? 'โฮสต์อนุมัติแล้ว' : 'ไม่มีสลิปรอตรวจ'); }}>▶︎ โฮสต์อนุมัติสลิปของฉัน</button>
       <button onClick={async () => { const n = await devRejectMine(groupId); await reload(); show(n ? 'โฮสต์ปฏิเสธสลิป — ส่งใหม่ได้' : 'ไม่มีสลิปรอตรวจ'); }}>▶︎ โฮสต์ปฏิเสธสลิปของฉัน</button>
-      <button onClick={async () => { const s = devResubmitMine(groupId); await reload(); show(s ? 'ส่งสลิปใหม่แล้ว — รอโฮสต์ตรวจอีกครั้ง' : 'ยังไม่มีสลิปที่ถูกปฏิเสธให้ส่งใหม่'); }}>▶︎ ส่งสลิปใหม่หลังถูกปฏิเสธ</button>
+      <button onClick={async () => { const s = await devResubmitMine(groupId); await reload(); show(s ? 'ส่งสลิปใหม่แล้ว — รอโฮสต์ตรวจอีกครั้ง' : 'ยังไม่มีสลิปที่ถูกปฏิเสธให้ส่งใหม่'); }}>▶︎ ส่งสลิปใหม่หลังถูกปฏิเสธ</button>
     </div>
   );
 }

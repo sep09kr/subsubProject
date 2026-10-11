@@ -5,64 +5,66 @@
    + บัญชีธนาคาร + อัปโหลดสลิป แล้วแสดงผล "ฝังในหน้า" (ไม่ใช่ pop-up)
      • สำเร็จ  → ส่งคำขอเข้ากลุ่ม (สถานะรอโฮสต์อนุมัติ + จองที่นั่งทันที [B9]) + การ์ดโผล่แท็บ MEMBER
      • ไม่สำเร็จ → ไฟล์ไม่รองรับ/เกินขนาด/อ่านรูปไม่ได้ หรือกลุ่มเต็มระหว่างกรอก
-   [B1] บัญชีรับเงินมาจาก group.bankDT ของกลุ่มนี้
+   [B1] บัญชีรับเงินมาจาก bank_name/bank_account/account_holder ของกลุ่มนี้
    [B11] ตัด ?result=fail และกลุ่มสาธิตอัตโนมัติออก (จำลองโฮสต์ปฏิเสธ → ใช้ DevPanel)
    ===================================================================== */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Icon } from '../ui';
-import { DB } from '../db';
-import type { Group } from '../types';
-import { fmtDateTH } from '../lib/date';
-import {
-  MIcon, BankInfoCard, SlipUploader, BottomSheet, InlineResult, validateSlip, compressImage, th2,
-} from './MemberUI';
+import { Icon, MIcon, th2, useToast, useGuard } from '../ui';
+import { validateSlip, compressImage } from '../lib/slip';
+import { api } from '../api';
+import { fmtDateTH } from '../shared/date';
+import { isYearly } from '../shared/billing';
+import { cycleUnit } from '../lib/display';
+import { useLoader } from '../lib/useLoader';
+import { BankInfoCard, SlipUploader, BottomSheet, InlineResult } from './MemberUI';
 
 type Phase = 'form' | 'success' | 'fail';
 
 export default function MemberPay() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const gid = params.get('gid') ?? '';
+  const { show, node: toast } = useToast();
+  const { busy, guard } = useGuard(show);
 
-  const [group, setGroup] = useState<Group | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [slip, setSlip] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>('form');
   const [failMsg, setFailMsg] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  /* หา group จาก gid — ไม่มี gid / ไม่พบกลุ่ม → กลับไปหน้ากรอกรหัส */
+  /* หา group + ยอดแรกเข้า จาก gid */
+  const load = useCallback(async () => {
+    if (!gid) return { status: 'notfound' as const, group: null, quote: null };
+    const [status, group, quote] = await Promise.all([api.memberJoinStatus(gid), api.getGroupPreview(gid), api.memberQuote(gid)]);
+    return { status, group, quote };
+  }, [gid]);
+  const { data } = useLoader(load);
+  const group = data?.group ?? null;
+  const quote = data?.quote ?? null;
+
+  /* ไม่มี gid / ไม่พบกลุ่ม → กลับไปหน้ากรอกรหัส · เป็นสมาชิกอยู่แล้ว → หน้ากลุ่ม */
   useEffect(() => {
-    const gid = params.get('gid');
-    if (!gid) { navigate('/join', { replace: true }); return; }
-    if (DB.memberJoinStatus(gid) === 'already') { navigate('/member/group/' + gid, { replace: true }); return; }
-    const g = DB.findGroupById(gid);
-    if (!g) { navigate('/join', { replace: true }); return; }
-    setGroup(g);
-  }, [params, navigate]);
-
-  const quote = useMemo(() => (group ? DB.memberQuote(group.group_id) : null), [group]);
+    if (!data) return;
+    if (data.status === 'already') navigate('/member/group/' + gid, { replace: true });
+    else if (!data.group) navigate('/join', { replace: true });
+  }, [data, gid, navigate]);
 
   const fail = (msg: string) => { setFailMsg(msg); setTimeout(() => setPhase('fail'), 200); };
 
-  const confirmSend = async () => {
-    if (busy || !group) return;
+  const confirmSend = () => guard(async () => {
+    if (!group) return;
     setSheetOpen(false);
     const v = validateSlip(slip);
     if (!v.ok) { fail(v.reason || 'ไฟล์ที่แนบไม่ถูกต้อง'); return; }
-    setBusy(true);
-    try {
-      const dataUrl = slip ? await compressImage(slip) : '';
-      if (!dataUrl) { fail('อ่านรูปสลิปไม่ได้ กรุณาเลือกรูป JPG/PNG ใหม่อีกครั้ง'); return; }
-      const r = DB.joinGroupWithSlip(group.group_id, dataUrl);   // บันทึกคำขอ + สลิป (จองที่นั่ง)
-      if (r === 'full') { fail('ขออภัย ระหว่างที่คุณกรอกข้อมูล ที่นั่งในกลุ่มเต็มแล้ว'); return; }
-      if (r === 'already') { navigate('/member/group/' + group.group_id); return; }
-      if (r !== 'ok') { fail('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'); return; }
-      setTimeout(() => setPhase('success'), 200);
-    } finally {
-      setBusy(false);
-    }
-  };
+    const blob = slip ? await compressImage(slip) : null;
+    if (!blob) { fail('อ่านรูปสลิปไม่ได้ กรุณาเลือกรูป JPG/PNG ใหม่อีกครั้ง'); return; }
+    const r = await api.joinGroupWithSlip(group.group_id, blob);   // บันทึกคำขอ + สลิป (จองที่นั่ง)
+    if (r === 'full') { fail('ขออภัย ระหว่างที่คุณกรอกข้อมูล ที่นั่งในกลุ่มเต็มแล้ว'); return; }
+    if (r === 'already') { navigate('/member/group/' + group.group_id); return; }
+    if (r !== 'ok') { fail('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'); return; }
+    setTimeout(() => setPhase('success'), 200);
+  });
 
   const retryUpload = () => { setSlip(null); setPhase('form'); setSheetOpen(true); };
 
@@ -90,11 +92,11 @@ export default function MemberPay() {
           <div className="brkrows">
             <div className="brkrow">
               <div>
-                <div className="bl">ค่าบริการเดือนแรก{quote?.prorated ? ' (ตามสัดส่วนวัน)' : ' (หารต่อหัว)'}</div>
+                <div className="bl">ค่าบริการรอบแรก{quote?.prorated ? ' (ตามสัดส่วนวัน)' : ' (หารต่อหัว)'}</div>
                 <div className="bc">
                   {quote?.prorated
-                    ? `ราคาเต็ม ${th2(quote.fullPrice)} ÷ ${quote.slots} คน = ${th2(quote.share)}/รอบ · ใช้จริง ${quote.usedDays}/${quote.daysInCycle} วัน`
-                    : `ราคาเต็ม ${th2(quote ? quote.fullPrice : 0)} ÷ ${quote ? quote.slots : 0} คน`}
+                    ? `ราคาเต็ม ${th2(quote.fullPrice)} ÷ ${quote.slots} คน = ${th2(quote.share)}/${cycleUnit(group?._billing_cycle)} · ใช้จริง ${quote.usedDays}/${quote.daysInCycle} วัน`
+                    : `ราคาเต็ม ${th2(quote ? quote.fullPrice : 0)} ÷ ${quote ? quote.slots : 0} คน (ต่อ${cycleUnit(group?._billing_cycle)})`}
                 </div>
               </div>
               <div className="bv">{th2(quote ? quote.firstAmount : 0)} บาท</div>
@@ -109,6 +111,9 @@ export default function MemberPay() {
           </div>
         </div>
 
+        {quote && group && isYearly(group._billing_cycle) && (
+          <p className="mnote" style={{ marginTop: 10 }}>กลุ่มรายปีไม่เก็บเงินประกัน</p>
+        )}
         {quote && (
           <p className="mnote" style={{ marginTop: 10 }}>
             รอบบิลเต็มรอบแรกของคุณเริ่ม {fmtDateTH(quote.nextDue)} — ระบบจะเปิดให้ส่งสลิปล่วงหน้า 3 วันก่อนวันนั้น
@@ -161,6 +166,7 @@ export default function MemberPay() {
           </button>
         </div>
       </BottomSheet>
+      {toast}
     </div>
   );
 }
