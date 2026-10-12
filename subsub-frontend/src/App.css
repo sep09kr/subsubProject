@@ -1,0 +1,898 @@
+/* =====================================================================
+   SubSub · Global styles (ดีไซน์ Figma) · app.css
+   รวม style ทุกหน้า ใช้ CSS variables ร่วมกัน
+   ===================================================================== */
+:root{
+  --gold:#D9A520; --gold-soft:#F0B72F;
+  --grad:linear-gradient(-45deg,#77C200 1.5%,#E5A000 99.5%);
+  --grad-hero:linear-gradient(120deg,#8DC03A 0%,#C9A21C 100%);
+  --green:#34B14F; --green-line:#CDE8A0;
+  --red:#E4453A; --red-strong:#C62828; --gray:#A3A3A3;
+  --ink:#1C1C1C; --ink-2:#6B6B6B; --ink-3:#9A9A9A;
+  --chip:#FDF0C8; --chip-ink:#7A6520;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%}
+body{
+  font-family:'Noto Sans Thai',system-ui,sans-serif;background:#E9E9EC;color:var(--ink);
+  display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px;
+}
+
+/* ---------- phone shell ---------- */
+.phone{
+  width:440px;max-width:100%;height:min(920px,94vh);background:#fff;border-radius:28px;
+  overflow:hidden;position:relative;display:flex;flex-direction:column;
+  box-shadow:0 20px 60px rgba(0,0,0,.22);
+}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:12px}
+.screen::-webkit-scrollbar{width:0}
+
+/* ---------- top bar ---------- */
+.topbar{height:76px;flex:none;display:flex;align-items:center;gap:14px;padding:0 22px;
+  border-bottom:1px solid #EFEFEF;background:#fff}
+.topbar h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.brand-logo{height:42px;width:auto;display:block}
+.back{width:30px;height:30px;border:0;background:none;cursor:pointer;display:grid;
+  place-items:center;border-radius:8px;color:var(--ink)}
+.back:hover{background:#F4F4F4}
+
+/* ---------- tabs (HOST/MEMBER) ---------- */
+.seg{display:flex;margin:0 24px;border-bottom:1px solid #EFEFEF}
+.seg button{flex:1;padding:13px 0;border:0;background:none;cursor:pointer;font-family:inherit;
+  font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--ink-3);
+  border-bottom:2px solid transparent}
+.seg button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+
+.wrap{padding:20px 24px}
+
+/* ---------- group card (list) ---------- */
+.gcard{border:1.5px solid var(--green-line);border-radius:var(--radius);background:#fff;
+  padding:20px;width:100%;text-align:left;font-family:inherit;cursor:pointer;
+  display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.gcard:hover{background:#FCFDF8}
+.gcard:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.gtop{display:flex;align-items:flex-start;gap:16px}
+.logo{width:56px;height:56px;border-radius:14px;background:#FFF6D6;color:var(--green);display:grid;
+  place-items:center;font-size:24px;flex:none}
+.gname{flex:1;min-width:0}
+.gname b{font-size:18px;font-weight:700;display:block}
+.codechip{display:inline-flex;align-items:center;gap:9px;background:var(--chip);
+  border-radius:9px;padding:6px 11px;margin-top:9px}
+.codechip span{font-size:11px;font-weight:600;color:var(--chip-ink)}
+.codechip button{border:0;background:none;cursor:pointer;color:var(--chip-ink);
+  display:grid;place-items:center;padding:1px;border-radius:5px}
+.codechip button:hover{background:rgba(0,0,0,.08)}
+.badge{background:#E8F6E9;color:#2E7D32;border-radius:6px;padding:4px 9px;
+  font-size:10px;font-weight:600;letter-spacing:.06em;flex:none}
+.gbot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--ink-2)}
+.gbot .seats{min-width:0}
+.statechip{white-space:nowrap}
+.gbot .seats b{color:var(--ink);font-weight:700}
+.gbot .amt{font-size:16px;color:var(--ink);font-weight:700}
+
+/* ---------- buttons ---------- */
+.btn{width:100%;border:0;cursor:pointer;font-family:inherit}
+.btn.primary{display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 32px;border-radius:30px;background:var(--grad);
+  box-shadow:0 4px 3.8px rgba(0,0,0,.25);color:#F4F3F5;font-size:15px;font-weight:700;line-height:22px}
+.btn.primary:hover{filter:brightness(1.04)}
+.btn.primary:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn.ghost{background:#F3F3F3;color:var(--ink-2);border-radius:10px;height:46px}
+.btn.ghost:hover{background:#EAEAEA}
+.btn.danger{background:#fff;color:var(--red);border:1.5px solid var(--red);border-radius:10px;height:46px}
+.btn.danger:hover{background:#FEF2F2}
+.btn.solid-danger{background:var(--red);color:#fff;border-radius:10px;height:46px}
+.btn.solid-danger:hover{filter:brightness(1.06)}
+
+/* ---------- floating action button ---------- */
+.fab{position:absolute;right:22px;bottom:100px;z-index:15;display:flex;align-items:center;gap:8px;
+  padding:14px 26px;border:0;cursor:pointer;font-family:inherit;border-radius:30px;
+  background:var(--grad);box-shadow:0 6px 14px rgba(0,0,0,.28);
+  color:#F4F3F5;font-size:14px;font-weight:700;line-height:22px;white-space:nowrap}
+.fab svg{flex:none}
+.fab:hover{filter:brightness(1.05)}
+.fab:active{transform:translateY(1px)}
+
+/* ---------- nav ---------- */
+.nav{flex:none;height:82px;border-top:1px solid #EFEFEF;background:#fff;display:flex;padding-top:6px}
+.nav button{flex:1;border:0;background:none;cursor:pointer;font-family:inherit;display:flex;
+  flex-direction:column;align-items:center;gap:3px;color:var(--ink-3);font-size:12px;font-weight:500}
+.nav button[aria-current="page"]{color:var(--gold)}
+
+/* ---------- empty state ---------- */
+.empty{flex:1;display:flex;align-items:center;justify-content:center;
+  padding:40px 48px;text-align:center;min-height:440px}
+.empty p{font-size:14px;color:#C4C4C8;line-height:1.7}
+
+/* ---------- skeleton ---------- */
+.skel{background:linear-gradient(90deg,#EEE 25%,#F6F6F6 50%,#EEE 75%);background-size:200% 100%;
+  animation:sh 1.2s infinite;border-radius:8px}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+.skel-card{border:1.5px solid #EEE;border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.skel-row{display:flex;gap:16px;align-items:center;margin-bottom:16px}
+.skel.logo{width:56px;height:56px;border-radius:14px}
+.skel.line{height:14px}
+
+/* ---------- toast ---------- */
+.toast{position:absolute;left:24px;right:24px;bottom:26px;z-index:30;background:#232323;color:#fff;
+  border-radius:12px;padding:14px 18px;font-size:13px;line-height:1.5;
+  opacity:0;transform:translateY(10px);transition:.22s;pointer-events:none}
+.toast.on{opacity:1;transform:translateY(0)}
+
+/* ---------- form (create/edit) ---------- */
+.form{padding:20px 27px 0}
+.form h2{font-size:22px;font-weight:700;line-height:1.35;margin-bottom:22px;color:var(--gold)}
+.field{margin-bottom:18px}
+.field>label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}
+.field input[type=text],.field input[type=number],.field input[type=date]{
+  width:100%;height:44px;border:1.5px solid #E4E4E4;border-radius:10px;padding:0 14px;
+  font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.field input::placeholder{color:#C4C4C4}
+.field input:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
+.field input.invalid{border-color:var(--red)}
+.hint{font-size:10.5px;color:var(--ink-3);margin-top:7px;line-height:1.6}
+.err{font-size:11px;color:var(--red);margin-top:6px}
+.inputmoney{position:relative}
+.inputmoney input{padding-right:52px}
+.inputmoney span{position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  font-size:13px;color:var(--ink-3);font-weight:500;pointer-events:none}
+.toggle{display:flex;background:#F3F3F3;border-radius:10px;padding:4px;gap:4px}
+.toggle button{flex:1;height:38px;border:0;border-radius:7px;background:none;cursor:pointer;
+  font-family:inherit;font-size:14px;font-weight:600;color:var(--ink-2)}
+.toggle button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.chip{border:1.5px solid #E4E4E4;background:#fff;border-radius:9px;padding:9px 16px;
+  font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;color:var(--ink-2)}
+.chip[aria-pressed="true"]{border-color:var(--gold);background:#FDF7E4;color:var(--chip-ink);font-weight:600}
+.subhead{font-size:14px;font-weight:700;margin:26px 0 14px}
+
+/* ---------- detail: hero ---------- */
+.card{border:1.5px solid var(--green-line);border-radius:var(--radius);background:#fff;padding:24px}
+.hero{display:flex;flex-direction:column;gap:24px}
+.hero-top{display:flex;align-items:center;gap:16px}
+.hero .logo{width:62px;height:62px;font-size:28px}
+.hero-name{font-size:26px;font-weight:700;line-height:1.2}
+.status{display:flex;align-items:center;gap:8px;margin-top:5px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.status span{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--ink-2)}
+.hero-bot{display:flex;align-items:flex-end;justify-content:space-between}
+.label{font-size:11px;letter-spacing:.08em;color:var(--ink-2);font-weight:500}
+.price{display:flex;align-items:baseline;gap:6px;margin-top:4px}
+.price b{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.price i{font-size:14px;font-style:normal;color:var(--ink-2);font-weight:500}
+.hero .codechip{background:var(--chip);border-radius:10px;padding:9px 14px}
+.hero .codechip span{font-size:13px}
+
+/* ---------- detail: due banner ---------- */
+.due-banner{display:flex;align-items:center;gap:8px;margin-top:4px;padding:11px 14px;
+  border-radius:10px;font-size:12.5px;font-weight:600}
+.due-banner svg{flex:none}
+.due-banner.ok{background:#F1F7EA;color:#4E7A1E}
+.due-banner.soon{background:#FBF3D6;color:#8A6D12}
+.due-banner.today{background:#FEF0E7;color:#C4611B}
+.due-banner.overdue{background:#FDECEA;color:#C0392B}
+
+/* ---------- detail: sections + member rows ---------- */
+.sechead{display:flex;align-items:center;justify-content:space-between;padding:0 31px;margin:30px 0 14px}
+.sechead h2{font-size:20px;font-weight:600}
+.tag{background:#FBF3D6;color:var(--chip-ink);border-radius:8px;padding:5px 13px;
+  font-size:11px;font-weight:600;letter-spacing:.08em}
+.rows{padding:0 31px;display:flex;flex-direction:column;gap:12px}
+.row{border:1.5px solid var(--green-line);border-radius:14px;background:#fff;padding:16px;
+  display:flex;align-items:center;gap:16px;width:100%;text-align:left;font-family:inherit}
+.row.tappable{cursor:pointer}
+.row.tappable:hover{background:#FCFDF8}
+.row.muted{border-color:#EBEBEB;background:#FAFAFA}
+.av{width:48px;height:48px;border-radius:50%;flex:none;background:#E8E8E8;display:grid;
+  place-items:center;color:#8A8A8A;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.filled{background:#3F3F46}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:15px;font-weight:600}
+.who span{display:block;font-size:11px;color:var(--ink-2);margin-top:3px}
+.pill{flex:none;border:0;border-radius:9px;padding:9px 14px;min-width:106px;font-family:inherit;
+  font-size:12px;font-weight:600;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
+.pill.paid{background:var(--green)}
+.pill.review{background:var(--gold-soft);cursor:pointer}
+.pill.review:hover{filter:brightness(1.06)}
+.pill.unpaid{background:var(--red);cursor:pointer}
+.pill.unpaid:hover{filter:brightness(1.06)}
+.pill.leaving{background:var(--gray)}
+.note{display:flex;gap:12px;padding:18px 39px 0;color:var(--ink-3)}
+.note svg{flex:none;margin-top:2px}
+.note p{font-size:10.5px;line-height:1.65}
+.actions{display:flex;gap:14px;padding:26px 41px 20px}
+.actions .btn{flex:1}
+
+/* ---------- modal ---------- */
+.veil{position:absolute;inset:0;background:rgba(20,20,20,.55);display:flex;align-items:center;
+  justify-content:center;padding:26px;z-index:20}
+.modal{background:#fff;border-radius:18px;width:100%;max-height:100%;overflow-y:auto;padding:24px;
+  animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:8px}
+.modal p.sub{font-size:12.5px;color:var(--ink-2);line-height:1.65;margin-bottom:20px}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.x{border:0;background:none;cursor:pointer;color:var(--ink-3);padding:4px;border-radius:6px;flex:none}
+.x:hover{background:#F4F4F4;color:var(--ink)}
+.slip{background:#EFE7DA;border-radius:10px;padding:20px;margin-bottom:18px;display:flex;flex-direction:column;gap:8px}
+.slip .sl{height:7px;border-radius:4px;background:#D3C6B2}
+.slip .sl.s{width:45%}.slip .sl.m{width:70%}.slip .sl.l{width:100%}
+.slipmeta{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.due{background:#FBF7EA;border-radius:10px;padding:14px 16px;margin-bottom:18px;display:flex;
+  align-items:center;justify-content:space-between}
+.due span{font-size:12px;color:var(--ink-2);font-weight:500}
+.due b{font-size:17px;font-weight:700}
+.modal-actions{display:flex;flex-direction:column;gap:10px}
+.modal-actions.two{flex-direction:row}
+.modal-actions.two .btn{flex:1}
+.modal-actions .btn.primary{padding:0;height:46px;border-radius:10px}
+.reasons{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}
+.reason{display:flex;align-items:center;gap:11px;border:1.5px solid #E4E4E4;border-radius:10px;
+  padding:13px 15px;cursor:pointer;font-family:inherit;font-size:13.5px;background:#fff;text-align:left;width:100%}
+.reason[aria-pressed="true"]{border-color:var(--gold);background:#FDF7E4}
+.reason .rd{width:18px;height:18px;border-radius:50%;border:2px solid #CBCBCB;flex:none}
+.reason[aria-pressed="true"] .rd{border-color:var(--gold);background:var(--gold);box-shadow:inset 0 0 0 3px #fff}
+
+/* ---------- test panel (ชั่วคราว) ---------- */
+.testpanel{margin:8px 27px 28px;border:1.5px dashed #C9B36B;border-radius:12px;background:#FCFAF2;padding:14px}
+.testpanel-h{font-size:11px;font-weight:700;color:#9A7D1E;margin-bottom:10px}
+.testpanel button{display:block;width:100%;text-align:left;margin-bottom:8px;padding:11px 14px;
+  border:1px solid #E4D9B0;border-radius:9px;background:#fff;color:#6B5518;
+  font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.testpanel button:last-child{margin-bottom:0}
+.testpanel button:hover{background:#FBF7EA;border-color:#C9B36B}
+
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* =====================================================================
+   ปฏิทินเลือกวัน (DatePicker) — ดีไซน์ Figma แบบ iOS
+   วาง CSS นี้ต่อท้าย app.css
+   ===================================================================== */
+.dp{position:relative}
+
+/* ช่องที่กดเปิดปฏิทิน (หน้าตาเหมือน input อื่น) */
+.dp-input{width:100%;height:44px;border:1.5px solid #E4E4E4;border-radius:10px;
+  padding:0 14px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink);
+  display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.dp-input.placeholder{color:#C4C4C4}
+.dp-input.invalid{border-color:var(--red)}
+.dp-input svg{color:var(--ink-3);flex:none}
+.dp-input:hover{border-color:#D0D0D0}
+
+/* กล่องปฏิทินลอย */
+.dp-pop{position:absolute;top:52px;left:0;z-index:40;width:330px;max-width:92vw;
+  background:#fff;border-radius:20px;padding:20px;
+  box-shadow:0 12px 40px rgba(0,0,0,.18);border:1px solid #F0F0F0;
+  animation:dp-pop .16s ease-out}
+@keyframes dp-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* header: เดือน/ปี + ปุ่มเลื่อน */
+.dp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dp-sel{display:flex;gap:8px}
+.dp-sel select{border:0;background:none;font-family:inherit;font-size:16px;font-weight:700;
+  color:var(--ink);cursor:pointer;padding:4px 2px;appearance:none;-webkit-appearance:none}
+.dp-sel select:focus{outline:none}
+.dp-nav{display:flex;gap:4px}
+.dp-nav button{width:32px;height:32px;border:0;background:none;cursor:pointer;border-radius:8px;
+  display:grid;place-items:center;color:var(--ink-2)}
+.dp-nav button:hover{background:#F4F4F4}
+
+/* แถวชื่อวัน Sun-Sat */
+.dp-dow{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:6px}
+.dp-dow div{text-align:center;font-size:12px;font-weight:500;color:var(--ink-3);padding:6px 0}
+
+/* ตารางวันที่ */
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.dp-day{aspect-ratio:1;border:0;background:none;cursor:pointer;font-family:inherit;
+  font-size:15px;color:var(--ink);border-radius:50%;display:grid;place-items:center}
+.dp-day:hover{background:#F1F1F1}
+.dp-day.on{background:#0A84FF;color:#fff;font-weight:600}
+.dp-day.on:hover{background:#0A84FF}
+
+/* =====================================================================
+   Dashboard (หน้าภาพรวม) — ดีไซน์ Figma
+   วาง CSS นี้ต่อท้าย app.css
+   ===================================================================== */
+
+/* การ์ดสรุป (gradient เขียว-ทอง) */
+.dash-hero{border-radius:18px;padding:22px 24px;color:#fff;margin-bottom:20px;
+  background:var(--grad-hero)}
+.dash-hero-label{font-size:14px;font-weight:500;opacity:.95}
+.dash-hero-amount{font-size:34px;font-weight:700;letter-spacing:-.01em;margin-top:4px}
+.dash-hero-amount span{font-size:16px;font-weight:500}
+/* ป้ายเทียบกับเดือนก่อน (บนการ์ด hero สีเขียว) */
+.dash-diff{display:inline-flex;align-items:center;gap:5px;margin-top:9px;
+  padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:700;line-height:1;
+  background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.dash-diff-arw{font-size:13px;font-weight:800}
+.dash-diff.up{color:#C7600A}      /* ค่าใช้จ่ายเพิ่ม = ส้ม (ตามธีมเหลือง-ส้ม) */
+.dash-diff.down{color:#1F8A3B}    /* ค่าใช้จ่ายลด = เขียว (ตามธีมแบรนด์) */
+.dash-diff.same,.dash-diff.new{background:rgba(255,255,255,.22);color:#fff}
+.dash-hero-divider{height:1px;background:rgba(255,255,255,.35);margin:16px 0 12px}
+.dash-hero-year{font-size:13px;font-weight:500;opacity:.95}
+.dash-hero-year b{font-weight:700}
+
+/* การ์ดทั่วไป */
+.dash-card{border:1.5px solid var(--green-line);border-radius:16px;background:#fff;
+  padding:20px;margin-bottom:20px}
+.dash-card-title{font-size:14px;font-weight:700;color:var(--chip-ink);margin-bottom:16px}
+
+/* แถบหมวดหมู่ */
+.dash-bar-row{margin-bottom:14px}
+.dash-bar-row:last-child{margin-bottom:0}
+.dash-bar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;
+  font-size:13px;color:var(--ink)}
+.dash-bar-val{font-size:12px;color:var(--ink-2);font-weight:600}
+.dash-bar-track{height:9px;border-radius:6px;background:#F0F0F0;overflow:hidden}
+.dash-bar-fill{height:100%;border-radius:6px;transition:width .5s ease}
+
+/* โดนัทชาร์ต */
+.dash-donut{position:relative;width:180px;height:180px;margin:8px auto 20px}
+.dash-donut-center{position:absolute;inset:0;display:grid;place-items:center}
+.dash-donut-center b{font-size:30px;font-weight:700;color:var(--ink)}
+.dash-legend{display:flex;justify-content:space-around;flex-wrap:wrap;gap:10px}
+.dash-legend-item{text-align:center}
+.dash-legend-pct{font-size:20px;font-weight:700}
+.dash-legend-lbl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);margin-top:2px}
+.dash-legend-lbl i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+/* ปุ่มสลับ รายเดือน/รายปี ในการ์ด hero */
+.dash-hero-top{display:flex;align-items:center;justify-content:space-between}
+.dash-toggle{display:inline-flex;background:rgba(0,0,0,.12);border-radius:11px;padding:2px}
+.dash-toggle button{border:0;background:none;cursor:pointer;font-family:inherit;
+  font-size:11px;font-weight:700;padding:4px 11px;border-radius:9px;color:#fff;transition:.2s}
+.dash-toggle button[aria-pressed="true"]{background:#fff;color:#2E7D32}
+ 
+/* หัวการ์ดที่มีข้อความขวา (กราฟย้อนหลัง) */
+.dash-card-head{display:flex;align-items:baseline;justify-content:space-between}
+.dash-card-sub{font-size:11px;color:var(--ink-3)}
+ 
+/* จุดสีหน้าชื่อหมวดในแถบ */
+.dot-cat{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.dash-bar-head span{display:flex;align-items:center}
+/* =====================================================================
+   หน้าบริการ (Services) — ต่อยอดจาก design system เดิม
+   ===================================================================== */
+.filterbar{display:flex;gap:9px;overflow-x:auto;margin:0 0 20px;padding-bottom:2px;
+  -ms-overflow-style:none;scrollbar-width:none}
+.filterbar::-webkit-scrollbar{display:none}
+.filterbar .chip{flex:none}
+.sechead2{font-size:16px;font-weight:700;margin:2px 0 14px;color:var(--ink)}
+.ktag{display:inline-flex;align-items:center;gap:4px;margin-top:9px;background:#E8F6E9;color:#2E7D32;
+  border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;line-height:1}
+.ktag.solo{background:#F0F0F0;color:var(--ink-2)}
+.ktag svg{flex:none}
+.gcard .badge{align-self:flex-start}
+
+/* overlay ฟอร์มเพิ่มบริการใหม่ (มิเรอร์หน้า Host สร้างกลุ่ม) */
+.addsvc{position:absolute;inset:0;z-index:25;background:#fff;display:flex;flex-direction:column;
+  animation:slidein .22s ease-out}
+@keyframes slidein{from{transform:translateX(14px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ---------- ตัวเลือกหมวดหมู่แบบแถว (Category picker) ---------- */
+.catlist{display:flex;flex-direction:column;gap:12px}
+.catrow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;font-family:inherit;
+  border:2px solid transparent;background:#F4F7EF;border-radius:16px;padding:11px 16px;cursor:pointer;
+  transition:background .15s,border-color .15s,box-shadow .15s}
+.catrow .catic{width:48px;height:48px;border-radius:12px;background:#E6F0DD;color:#8AA96B;
+  display:grid;place-items:center;flex:none}
+.catrow .catlbl{font-size:16px;font-weight:600;color:var(--ink-3)}
+.catrow[aria-pressed="true"]{background:#fff;border-color:#A6D96F;box-shadow:0 3px 12px rgba(52,177,79,.12)}
+.catrow[aria-pressed="true"] .catic{background:var(--grad);color:#fff}
+.catrow[aria-pressed="true"] .catlbl{color:#2E9E45;font-weight:700}
+.catrow:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ---------- กล่องแจ้งเตือน (reminder alert) ---------- */
+.remind{display:flex;align-items:center;gap:11px;margin-top:14px;border:1.5px solid var(--gold);
+  background:#FBF7EA;border-radius:12px;padding:12px 14px;color:#8A6D12;font-size:12.5px;
+  font-weight:600;line-height:1.5}
+.remind-ic{flex:none;color:var(--gold);display:grid;place-items:center}
+
+/* ---------- action buttons on a solo card ---------- */
+.cardacts{display:flex;gap:10px;border-top:1px solid #F0F0F0;padding-top:14px}
+.cardacts button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:1.5px solid #E4E4E4;
+  background:#fff;border-radius:10px;height:40px;font-family:inherit;font-size:13px;font-weight:600;
+  color:var(--ink-2);cursor:pointer}
+.cardacts button:hover{background:#FAFAFA}
+.cardacts button.del{color:var(--red);border-color:#F3C9C6}
+.cardacts button.del:hover{background:#FEF2F2}
+
+/* =====================================================================
+   Member flow (เข้าร่วมกลุ่ม / ชำระเงิน / กลุ่มที่ใช้งาน)
+   พอร์ตจากเวอร์ชัน 25 ส.ค. — โครง/สำเนา/ยอดเดิม, สไตล์ตาม design system นี้
+   ===================================================================== */
+.mscreen{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 20px 20px}
+.mscreen::-webkit-scrollbar{width:0}
+
+/* กรอกรหัสคำเชิญ */
+.joincard{background:#fff;border:1.5px solid var(--green-line);border-radius:18px;
+  padding:22px 20px;margin-top:22px}
+.joincard>label{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.codeinput{width:100%;border:1.5px solid #E4E4E4;border-radius:12px;background:#F7F7F7;
+  padding:15px 16px;font-family:inherit;font-size:22px;font-weight:700;letter-spacing:.04em;
+  color:var(--ink);text-align:left}
+.codeinput::placeholder{color:#C4C4C4}
+.codeinput:focus{outline:2px solid var(--green);outline-offset:1px;border-color:transparent;background:#fff}
+.codeinput.invalid{border-color:var(--red);background:#FEF6F5}
+.joinerr{display:flex;align-items:flex-start;gap:6px;margin-top:9px;color:var(--red);
+  font-size:12px;font-weight:600;line-height:1.5}
+.joinerr svg{flex:none;margin-top:1px}
+.joinbtn{margin-top:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;background:var(--grad-hero);
+  color:#fff;font-size:17px;font-weight:700;padding:15px;box-shadow:0 8px 18px rgba(141,192,58,.30)}
+.joinbtn:hover{filter:brightness(1.03)}
+.joinbtn:active{transform:translateY(1px)}
+.joinhint{text-align:center;font-size:11px;color:var(--ink-3);margin-top:12px}
+.joinhint b{color:var(--green);font-weight:700}
+
+/* กล่องคำแนะนำ "วิธีรับรหัสจากโฮสต์" */
+.howcard{margin-top:18px;border:1.5px solid var(--green-line);background:#F6FAEE;
+  border-radius:18px;padding:20px}
+.howcard-h{display:flex;gap:12px}
+.howcard-ic{width:36px;height:36px;flex:none;border-radius:11px;background:var(--green);color:#fff;
+  display:grid;place-items:center}
+.howcard-h h3{font-size:16px;font-weight:700;color:var(--ink)}
+.howsteps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.howsteps li{display:flex;gap:10px}
+.howsteps .n{width:18px;height:18px;flex:none;border-radius:50%;background:var(--green);color:#fff;
+  font-size:10px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.howsteps .t{font-size:13px;line-height:1.5;color:var(--ink-2)}
+
+/* บันทึกย่อใต้หัวข้อ */
+.msummary{display:flex;align-items:flex-start;gap:7px;margin-top:18px;padding:0 4px;color:#2E7D32}
+.msummary svg{flex:none;margin-top:2px}
+.msummary p{font-size:13px;font-weight:600;line-height:1.5}
+
+/* การ์ดยอดรวมที่ต้องชำระ */
+.duecard{margin-top:16px;border-radius:20px;padding:26px 26px 28px;color:#fff;
+  background:var(--grad-hero);
+  box-shadow:0 14px 30px rgba(141,192,58,.30)}
+.duecard-l{font-size:13px;font-weight:700;letter-spacing:.14em;color:rgba(255,255,255,.72)}
+.duecard-a{margin-top:8px;font-size:40px;font-weight:800;line-height:1}
+.duecard-a span{margin-left:8px;font-size:22px;font-weight:700}
+
+/* สรุปยอดคำนวณ */
+.brkcard{margin-top:16px;border:1.5px solid var(--green-line);border-radius:18px;background:#fff;padding:20px 22px}
+.brkcard h3{font-size:18px;font-weight:700;color:var(--ink)}
+.brkrows{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+.brkrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.brkrow .bl{font-size:15px;font-weight:500;color:var(--ink-2)}
+.brkrow .bc{font-size:12px;color:var(--ink-3);margin-top:2px}
+.brkrow .bv{font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
+.brkdiv{height:1px;background:#EFEFEF}
+
+/* การ์ดบัญชีธนาคาร */
+.bankcard{margin-top:16px;border:1.5px solid var(--green-line);border-radius:18px;background:#fff;overflow:hidden}
+.bankcard-top{display:flex;align-items:center;gap:12px;padding:18px 20px 0}
+.bankcard-ic{width:56px;height:56px;flex:none;border-radius:14px;background:transparent;color:var(--gold);
+  display:flex;align-items:center;justify-content:center}
+.bankcard-ic svg{width:40px;height:40px;display:block;margin:auto}
+.bankcard-top b{display:block;font-size:13px;font-weight:700;color:var(--ink)}
+.bankcard-top span{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-top:2px}
+.bankcard-no{margin-top:16px;display:flex;align-items:center;justify-content:space-between;
+  background:#F7F7F7;padding:15px 20px}
+.bankcard-no .k{font-size:11px;font-weight:600;color:var(--ink-3)}
+.bankcard-no .v{font-size:17px;font-weight:700;letter-spacing:.03em;color:var(--ink);margin-top:2px}
+.bankcopy{display:flex;align-items:center;gap:6px;border:0;cursor:pointer;font-family:inherit;
+  background:var(--gold-soft);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:700;color:#fff;
+  box-shadow:0 3px 8px rgba(217,165,32,.30)}
+.bankcopy:active{transform:scale(.96)}
+
+/* ปุ่มหลัก member (ทอง / เขียว) */
+.mbtn{margin-top:22px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;font-size:16px;font-weight:700;padding:15px}
+.mbtn.gold{background:var(--grad-hero);color:#fff;box-shadow:0 8px 18px rgba(141,192,58,.30)}
+.mbtn.green{background:var(--grad);color:#fff;box-shadow:0 6px 14px rgba(0,0,0,.20)}
+.mbtn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.mbtn:not(:disabled):hover{filter:brightness(1.03)}
+.mbtn:not(:disabled):active{transform:translateY(1px)}
+.mnote{margin:12px auto 0;max-width:340px;text-align:center;font-size:12px;line-height:1.5;color:var(--ink-2)}
+.mghost{margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;
+  border:0;background:#F3F3F3;color:var(--ink-2);border-radius:14px;height:48px;
+  font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.mghost:hover{background:#EAEAEA}
+.mleave{margin:24px auto 4px;display:flex;align-items:center;gap:4px;border:0;background:none;cursor:pointer;
+  font-family:inherit;font-size:13px;font-weight:700;color:var(--red);text-decoration:underline;text-underline-offset:2px}
+
+/* กล่องอัปโหลดสลิป */
+.slipbox{padding:0}
+.slipdrop{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;
+  border:2px dashed var(--green-line);background:#F6FAEE;border-radius:18px;padding:34px 20px;
+  text-align:center;cursor:pointer;font-family:inherit}
+.slipdrop:active{transform:scale(.99)}
+.slipdrop .up{width:60px;height:60px;border-radius:16px;background:#fff;color:var(--green);
+  display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.slipdrop .u1{font-size:16px;font-weight:700;color:var(--ink)}
+.slipdrop .u2{font-size:13px;color:var(--ink-3)}
+.slippreview{display:flex;align-items:center;gap:12px;border:1.5px solid var(--green-line);
+  background:#fff;border-radius:16px;padding:12px}
+.slippreview img,.slippreview .doc{width:60px;height:60px;flex:none;border-radius:12px;object-fit:cover}
+.slippreview .doc{background:#EAF6EB;color:#2E7D32;display:grid;place-items:center}
+.slippreview .meta{flex:1;min-width:0}
+.slippreview .meta b{display:block;font-size:14px;font-weight:700;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slippreview .meta span{font-size:12px;font-weight:600;color:var(--green)}
+.slippreview .rm{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:rgba(0,0,0,.05);
+  color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+
+/* bottom sheet */
+.sheet-veil{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet-veil .bg{position:absolute;inset:0;background:rgba(0,0,0,.45);animation:fadein .2s ease-out}
+.sheet{position:relative;z-index:1;background:#fff;border-radius:26px 26px 0 0;padding:10px 0 8px;
+  box-shadow:0 -12px 40px rgba(0,0,0,.24);animation:sheetup .26s cubic-bezier(.2,.8,.2,1)}
+.sheet-grip{width:44px;height:5px;border-radius:3px;background:#E0E0E0;margin:0 auto 6px}
+.sheet-head{padding:12px 24px 0;text-align:center}
+.sheet-head h2{font-size:21px;font-weight:700;color:var(--ink)}
+.sheet-head p{margin:6px auto 0;max-width:320px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.sheet-body{padding:16px 24px 22px}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+
+/* confirm body (ในชีต) */
+.confirm{padding:22px 26px 26px;text-align:center}
+.confirm .cic{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center}
+.confirm .cic.neutral{background:#FBF3D6;color:var(--gold)}
+.confirm .cic.danger{background:#FDECEA;color:var(--red)}
+.confirm h2{margin-top:16px;font-size:20px;font-weight:700;color:var(--ink)}
+.confirm p{margin:8px auto 0;max-width:320px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.confirm-acts{margin-top:22px;display:flex;flex-direction:column;gap:12px}
+.confirm-acts .ink{width:100%;border:0;cursor:pointer;font-family:inherit;border-radius:16px;
+  background:var(--ink);color:#fff;font-size:16px;font-weight:700;padding:15px}
+.confirm-acts .danger{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;background:var(--red);color:#fff;
+  font-size:16px;font-weight:700;padding:15px}
+
+/* result overlay (สำเร็จ / ไม่สำเร็จ) */
+.result-veil{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end}
+.result-veil .bg{position:absolute;inset:0;background:rgba(0,0,0,.45);animation:fadein .2s ease-out}
+.result{position:relative;z-index:1;background:#fff;border-radius:28px 28px 0 0;padding:32px 24px 26px;
+  box-shadow:0 -12px 40px rgba(0,0,0,.24);animation:sheetup .28s cubic-bezier(.2,.8,.2,1)}
+.result-ic{width:96px;height:96px;margin:0 auto;border-radius:50%;display:grid;place-items:center}
+.result-ic.ok{background:#EAF6EB}.result-ic.err{background:#FDECEA}
+.result-ic .in{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.result-ic.ok .in{background:var(--green)}.result-ic.err .in{background:var(--red)}
+.result h2{margin-top:18px;text-align:center;font-size:22px;font-weight:700;color:var(--ink)}
+.result>p{margin:8px auto 0;max-width:300px;text-align:center;font-size:15px;line-height:1.55;color:var(--ink-2)}
+.result-extra{margin-top:20px}
+.result .cta{margin-top:22px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;background:var(--grad);color:#fff;
+  font-size:16px;font-weight:700;padding:15px}
+.result .cta:active{transform:translateY(1px)}
+
+/* กล่องข้อมูลการขอยกเลิก (ใน leave success) */
+.leaveinfo{border:1.5px solid #EFEFEF;background:#FAFAFA;border-radius:16px;padding:16px}
+.leaveinfo b.h{display:block;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.leaverow{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.leaverow .k{font-size:13px;color:var(--ink-2)}
+.leaverow .v{font-size:15px;font-weight:600;color:var(--ink)}
+.leaverow .v.muted{color:var(--ink-3)}
+.leavewarn{display:flex;align-items:flex-start;gap:8px;margin-top:12px;border-radius:12px;
+  background:#FBF3D6;padding:12px;font-size:12px;line-height:1.5;color:#8A6D12}
+.leavewarn svg{flex:none;margin-top:1px}
+
+/* group hero (member) */
+.mghero{margin-top:16px;border:1.5px solid var(--green-line);border-radius:18px;background:#fff;padding:22px}
+.mghero-top{display:flex;align-items:center;gap:16px}
+.mghero-logo{width:62px;height:62px;flex:none;border-radius:16px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;line-height:1;
+  color:#fff;font-size:26px;font-weight:800;background:linear-gradient(135deg,#1b2a6b,#0b3d91)}
+.mghero-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.mghero-top h2{font-size:26px;font-weight:800;color:var(--ink);text-transform:lowercase;line-height:1.1;word-break:break-word;overflow-wrap:anywhere}
+.activebadge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#E8F6E9;color:#2E7D32;
+  border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:.06em}
+.activebadge i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.mghero-price{margin-top:20px}
+.mghero-price .k{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--ink-3)}
+.mghero-price .v{margin-top:4px;display:flex;align-items:baseline;gap:6px}
+.mghero-price .v b{font-size:38px;font-weight:800;color:#2E7D32;line-height:1}
+.mghero-price .v span{font-size:18px;font-weight:700;color:var(--ink-2)}
+
+/* member roster — ลิสต์เดียว มีเส้นคั่น (เป็นระเบียบ เรียงตรงกัน) */
+.mroster{margin-top:12px;border:1.5px solid var(--green-line);border-radius:16px;background:#fff;overflow:hidden}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;border-bottom:1px solid #EEF3EA}
+.mroster .mrow:last-child{border-bottom:0}
+.mrow-l{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.mrow-av{width:42px;height:42px;flex:none;border-radius:50%;background:#EAF6EB;color:#2E7D32;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;line-height:42px;text-align:center}
+.mrow-av img{width:100%;height:100%;object-fit:cover;display:block}
+.mrow-l>div{min-width:0}
+.mrow-l b{display:block;font-size:15px;font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow-l span{display:block;font-size:12px;font-weight:600;color:var(--ink-3);line-height:1.3;margin-top:2px}
+/* ป้ายสถานะ — ทรงแคปซูล ขนาดเท่ากันทุกแถว จัดกึ่งกลาง ชิดขวาตรงกัน */
+.mstatus{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;
+  width:108px;height:34px;border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:700;color:#fff}
+.mstatus::before{content:"";width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.9)}
+.mstatus.due{background:var(--gold-soft)}
+.mstatus.paid{background:var(--green)}
+.mstatus.waived{background:var(--gray)}
+
+/* verifying card */
+.verify{margin-top:16px;border:1.5px solid var(--green-line);border-radius:18px;background:#fff;padding:20px 22px}
+.verify h2{font-size:20px;font-weight:700;color:var(--ink)}
+.verify p.sub{margin-top:4px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.verify-slip{position:relative;margin-top:16px;border:1.5px solid #EFEFEF;border-radius:16px;
+  background:#F7F7F7;overflow:hidden}
+.verify-badge{position:absolute;left:12px;top:12px;z-index:2;background:rgba(28,28,28,.82);color:#fff;
+  border-radius:20px;padding:4px 10px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.verify-img{height:220px;display:grid;place-items:center;color:#B8B8B8}
+.verify-img img{width:100%;height:100%;object-fit:cover}
+.verify-img .ph{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;font-weight:600}
+.verify-foot{display:flex;align-items:center;gap:8px;border-top:1px solid #EFEFEF;background:#fff;padding:13px 16px}
+.verify-foot .pulse{width:10px;height:10px;border-radius:50%;background:var(--gold-soft);animation:pulse 1.3s infinite}
+.verify-foot span{font-size:13px;font-weight:600;color:var(--ink-2)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.verify-sim{margin-top:16px;width:100%;border:1.5px dashed var(--green);border-radius:12px;background:none;
+  cursor:pointer;font-family:inherit;padding:11px;font-size:12px;font-weight:700;color:#2E7D32}
+.verify-sim:hover{background:#F6FAEE}
+
+
+/* =====================================================================
+   [Member] ผลลัพธ์แบบฝังในหน้า (แทน pop-up) + สถานะรอการอนุมัติ  (ข้อ 4,7)
+   ===================================================================== */
+.mresult{margin-top:16px;border-radius:20px;padding:26px 22px 24px;text-align:center;
+  border:1.5px solid var(--green-line);background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.mresult.err{border-color:#F5C9C5;background:#FFF8F7}
+.mresult-ic{width:84px;height:84px;margin:0 auto;border-radius:50%;display:grid;place-items:center}
+.mresult.ok  .mresult-ic{background:#EAF6EB}
+.mresult.err .mresult-ic{background:#FDECEA}
+.mresult-ic .in{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.mresult.ok  .mresult-ic .in{background:var(--green)}
+.mresult.err .mresult-ic .in{background:var(--red)}
+.mresult h3{margin-top:16px;font-size:20px;font-weight:700;color:var(--ink)}
+.mresult>p{margin:8px auto 0;max-width:320px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.mresult-wait{margin:18px auto 0;display:inline-flex;align-items:center;gap:8px;
+  background:#FBF3D6;color:var(--chip-ink);border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:700}
+.mresult-wait .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);
+  box-shadow:0 0 0 0 rgba(217,165,32,.6);animation:pingdot 1.4s ease-out infinite}
+@keyframes pingdot{0%{box-shadow:0 0 0 0 rgba(217,165,32,.5)}70%{box-shadow:0 0 0 8px rgba(217,165,32,0)}100%{box-shadow:0 0 0 0 rgba(217,165,32,0)}}
+.mresult .cta{margin-top:20px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;background:var(--grad-hero);color:#fff;
+  font-size:16px;font-weight:700;padding:15px;box-shadow:0 8px 18px rgba(141,192,58,.30)}
+.mresult .cta:active{transform:translateY(1px)}
+.mresult .retry{margin-top:20px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;cursor:pointer;font-family:inherit;border-radius:16px;background:var(--green);color:#fff;
+  font-size:16px;font-weight:700;padding:15px;box-shadow:0 6px 14px rgba(52,177,79,.28)}
+.mresult .retry:active{transform:translateY(1px)}
+
+/* การ์ดกลุ่มฝั่ง Member: โชว์ราคาเต็ม + ราคาหารต่อหัว  (ข้อ 6,8) */
+.mprice{display:flex;align-items:baseline;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mprice .full{font-size:12.5px;color:var(--ink-3);text-decoration:line-through}
+.mprice .share{font-size:15px;font-weight:800;color:var(--ink)}
+.mprice .share small{font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}
+.gbadge-wait{background:#FBF3D6;color:var(--chip-ink)}
+.gbadge-active{background:#EAF6EB;color:#2E7D32}
+
+
+/* =====================================================================
+   [Member] หน้ารายละเอียดกลุ่ม (สมาชิกที่อนุมัติแล้ว)  (ข้อ 5)
+   ===================================================================== */
+/* ราคาเต็ม + ราคาหาร บนหัวการ์ด */
+.mgprice2{margin-top:18px;display:flex;gap:12px;border-top:1px solid #EFEFEF;padding-top:16px}
+.mgprice2 .col{flex:1}
+.mgprice2 .k{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink-3)}
+.mgprice2 .full{margin-top:4px;font-size:20px;font-weight:800;color:var(--ink-2)}
+.mgprice2 .full span{font-size:13px;font-weight:600}
+.mgprice2 .hi{text-align:right}
+.mgprice2 .hi .v{margin-top:2px;display:flex;align-items:baseline;justify-content:flex-end;gap:5px}
+.mgprice2 .hi .v b{font-size:30px;font-weight:800;color:#2E7D32;line-height:1}
+.mgprice2 .hi .v span{font-size:15px;font-weight:700;color:var(--ink-2)}
+
+/* หัวข้อรายชื่อสมาชิก */
+.msechead{margin:20px 4px 2px;font-size:16px;font-weight:800;color:var(--ink)}
+.mstatus.due{background:var(--gold-soft)}
+
+/* แถบสถานะรอบบิล (กรอบเดียว + ข้อความรองแจ้งเตือน 3 วันสุดท้าย) */
+.mdue{margin-top:16px;display:flex;flex-direction:column;gap:6px;border-radius:14px;padding:12px 16px;
+  font-size:13px;font-weight:700}
+.mdue-top{display:flex;align-items:center;gap:8px}
+.mdue-sub{font-size:11.5px;font-weight:600;opacity:.9;padding-left:23px}
+.mdue.ok{background:#F6FAEE;color:#2E7D32;border:1.5px solid var(--green-line)}
+.mdue.soon{background:#FBF3D6;color:var(--chip-ink);border:1.5px solid #F0D98A}
+.mdue.over{background:#FDECEA;color:var(--red);border:1.5px solid #F5C9C5}
+
+/* กล่องส่งสลิปแบบล็อก (ยังไม่ถึงกำหนด) — เทา กดไม่ได้ */
+.sliplocked{border:2px dashed #E2E2E2;background:#F5F5F5;border-radius:18px;padding:20px;opacity:.75}
+.sliplocked .lockhead{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink-3);
+  font-size:14px;font-weight:700}
+.sliplocked .lockslip{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.sliplocked .lockslip img{width:100%;max-height:180px;object-fit:cover;border-radius:12px;filter:grayscale(.25)}
+.sliplocked .lockslip span{font-size:12px;font-weight:600;color:var(--ink-3)}
+.sliplocked .lockph{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:8px;
+  color:#BDBDBD;font-size:12px;font-weight:600}
+
+/* โน้ตจ่ายแล้วรอบนี้ */
+.mpaidnote{margin-top:16px;display:flex;align-items:center;gap:8px;background:#EAF6EB;color:#2E7D32;
+  border-radius:14px;padding:13px 16px;font-size:13px;font-weight:700}
+
+
+/* =====================================================================
+   [Member] ป้ายสถานะการ์ดกลุ่ม (pending / rejected / joined)  (ข้อ 1)
+   ===================================================================== */
+.gbadge-wait{background:#FBF3D6;color:var(--chip-ink)}       /* รออนุมัติ */
+.gbadge-reject{background:#FDECEA;color:var(--red)}          /* ถูกปฏิเสธ */
+.gbadge-active{background:#EAF6EB;color:#2E7D32}             /* เข้าร่วมแล้ว */
+
+/* ป้ายสถานะบนหัวการ์ดหน้ารายละเอียด (mghero) */
+.mgbadge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;border-radius:8px;
+  padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.mgbadge i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.mgbadge.pending{background:#FBF3D6;color:#B7860B}
+.mgbadge.rejected{background:#FDECEA;color:var(--red)}
+.mgbadge.joined{background:#E8F6E9;color:#2E7D32}
+
+/* ปุ่มยกเลิกการส่งหลักฐาน / ออกจากการสมัคร */
+.mcancel{margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;
+  border:0;background:#F3F3F3;color:var(--ink-2);border-radius:14px;height:48px;
+  font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.mcancel:hover{background:#EAEAEA}
+.mcancel.danger{background:#FDECEA;color:var(--red)}
+.mcancel.danger:hover{background:#FBD9D5}
+
+
+/* =====================================================================
+   [Member] role ใต้ชื่อ + การ์ดกลุ่ม (วันครบกำหนด/นับถอยหลัง/ยอดจ่าย)  (ข้อ 1,2)
+   ===================================================================== */
+/* role ใต้ชื่อสมาชิก (Host / Member / Me) */
+.mrole{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--ink-3);margin-top:2px}
+
+/* เมตาการ์ดแท็บ MEMBER: สมาชิก · ครบกำหนด (กระชับ 1-2 บรรทัด) */
+.mmeta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;font-size:12.5px;color:var(--ink-2);line-height:1.45}
+.mmeta .due{font-weight:600;color:var(--ink-2)}
+.mmeta .due.hot{color:var(--red-strong);font-weight:800}
+
+/* ยอดที่ต้องจ่ายจริง (ตัวเล็ก) — โชว์เฉพาะราคาหาร ไม่มีราคาเต็ม */
+.mshare{font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap}
+.mshare small{font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}
+
+/* แบนเนอร์แจ้งเตือนอัปโหลดสลิปรอบถัดไป (Joined + ≤3 วัน) */
+.mremind{margin-top:16px;display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px 16px;
+  background:#FBF3D6;border:1.5px solid #F0D98A}
+.mremind-ic{width:40px;height:40px;flex:none;border-radius:12px;background:#fff;color:var(--gold);
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.mremind b{display:block;font-size:14px;font-weight:800;color:var(--chip-ink)}
+.mremind span{display:block;font-size:12px;color:#8a7320;margin-top:1px}
+
+
+/* แถวปุ่มจำลอง (โฮสต์อนุมัติ/ปฏิเสธ) ในสถานะรออนุมัติ */
+.simrow{margin-top:16px;display:flex;gap:10px}
+.simrow .verify-sim{margin-top:0;flex:1}
+.verify-sim.reject{border-color:var(--red);color:var(--red)}
+.verify-sim.reject:hover{background:#FDECEA}
+
+
+/* =====================================================================
+   [Member] สถานะ "กำลังจะออก" (leaving) — ป้าย/กรอบสีส้มอำพัน
+   ===================================================================== */
+.gbadge-leave{background:#FFF3E0;color:#C56A00}          /* การ์ดแท็บ MEMBER */
+.mgbadge.leaving{background:#FFF3E0;color:#C56A00}       /* หัวการ์ดรายละเอียด */
+.mdue.leave{background:#FFF3E0;color:#C56A00;border:1.5px solid #F3C98A}
+
+
+/* กล่อง "ชำระรอบนี้แล้ว" (ปิดการส่งสลิปซ้ำ) + แจ้งชำระเต็มหลังยกเลิกออก */
+.mpaidbox{margin-top:16px;display:flex;flex-direction:column;gap:12px;border-radius:16px;padding:16px;
+  background:#EAF6EB;border:1.5px solid var(--green-line)}
+.mpaidbox-row{display:flex;align-items:center;gap:12px}
+.mpaidbox-ic{width:40px;height:40px;flex:none;border-radius:50%;background:var(--green);color:#fff;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(52,177,79,.30)}
+.mpaidbox-ic svg{display:block;width:22px;height:22px}
+.mpaidbox-row b{font-size:15px;font-weight:800;color:#2E7D32;line-height:1.3}
+.mpaidbox-note{font-size:12px;color:#4b7a4f;line-height:1.5}
+/* สลิปที่ส่งแล้ว (รูปฝัง data URL — ไม่ดึงข้อมูลจากที่ใด) */
+.mpaidbox-slip{position:relative;border-radius:12px;overflow:hidden;border:1.5px solid var(--green-line);background:#fff}
+.mpaidbox-slip .tag{position:absolute;left:10px;top:10px;z-index:1;background:rgba(28,28,28,.78);color:#fff;
+  border-radius:20px;padding:4px 10px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.mpaidbox-slip img{display:block;width:100%;max-height:200px;object-fit:cover}
+.mowe{margin-top:16px;display:flex;align-items:flex-start;gap:8px;border-radius:14px;padding:12px 14px;
+  background:#FFF3E0;border:1.5px solid #F3C98A;color:#9a5b00;font-size:12.5px;font-weight:700;line-height:1.5}
+.mowe svg{flex:none;margin-top:1px;width:18px;height:18px}
+
+
+/* =====================================================================
+   [Services] การ์ดบริการ: บทบาท/สถานะ/วันครบกำหนด + สีแยกตามหมวดหมู่ (รูป 017)
+   ===================================================================== */
+/* สีไอคอน + ป้ายหมวดหมู่ แยกตามหมวด (ยกเลิกเขียวทุกหมวด) */
+.logo.cat-Entertainment{background:#FFF6D6;color:var(--green)}
+.logo.cat-Music{background:#FFF6D6;color:var(--green)}
+.logo.cat-Productivity{background:#FFF6D6;color:var(--green)}
+.logo.cat-Other{background:#FFF6D6;color:var(--green)}
+.badge.cat-Entertainment{background:#ECE6FF;color:#6C4BD8}
+.badge.cat-Music{background:#FCE4EF;color:#C6407E}
+.badge.cat-Productivity{background:#E2ECFF;color:#2C6FD6}
+.badge.cat-Other{background:#E4F4EC;color:#1F9D6B}
+
+/* แถวแท็บ กลุ่ม/เดี่ยว + บทบาท */
+.svc-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
+.svc-tags .ktag{margin-top:0}
+.rolechip{display:inline-flex;align-items:center;border-radius:7px;padding:3px 9px;font-size:11px;font-weight:800;letter-spacing:.03em}
+.rolechip.host{background:#FBF3D6;color:#B7860B}
+.rolechip.member{background:#E8EEF7;color:#3B5C86}
+
+/* วันครบกำหนด (บรรทัดล่างสุดของส่วนสถานะ) */
+.svc-due{display:block;margin-top:8px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.svc-due.u{color:var(--red-strong);font-weight:800}
+.svc-due b{color:var(--ink);font-weight:700}
+.svc-due .cd{font-style:normal;font-weight:800;color:var(--red)}
+
+/* ป้ายสถานะกลุ่มใน gbot */
+.statechip{display:inline-flex;align-items:center;margin-left:8px;border-radius:7px;padding:2px 8px;
+  font-size:10.5px;font-weight:800;letter-spacing:.03em;vertical-align:middle}
+
+
+/* ข้อความนับถอยหลังครบกำหนด: ปกติ vs ใกล้ครบ (แดงเข้ม) — มาตรฐานเดียวทั้งแอป */
+.duered{color:var(--red-strong);font-weight:800}
+.mdue.flat{background:#F6FAEE;color:#2E7D32;border:1.5px solid var(--green-line)}
+.mdue.flat .mdue-top span{color:inherit}
+.mdue.flat.urgent{background:#FDECEA;border-color:#F5C9C5}
+.mdue.flat.urgent .mdue-top span{color:var(--red-strong);font-weight:800}
+
+
+/* กรอบ "ครบกำหนดชำระ" มาตรฐานเดียวกัน (Member card + Service card) */
+.duechip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;border-radius:10px;
+  padding:6px 11px;font-size:12.5px;font-weight:700;line-height:1;
+  background:#F6FAEE;color:#3A6B2E;border:1px solid var(--green-line)}
+.duechip svg{flex:none;width:14px;height:14px;opacity:.9}
+.duechip.u{background:#FDECEA;color:var(--red-strong);border-color:#F3C6C1;
+  font-size:13.5px;font-weight:800}
+/* =====================================================================
+   [B2/B5/B8/B11] รอบบิล · ค้างชำระ · ประวัติสลิป · เครื่องมือ dev
+   ===================================================================== */
+/* ---- Host: pill/แถวสถานะใหม่ ---- */
+.pill.overdue{background:var(--red-strong);cursor:pointer}
+.pill.soon{background:var(--gold-soft);cursor:pointer}
+.pill:disabled{opacity:.6;cursor:default}
+.row-overdue{background:#FFF6F5}
+.who .reminded{display:block;font-size:11px;color:var(--ink-3);margin-top:2px}
+
+/* ---- Host: ประวัติสลิปใน modal ---- */
+.sliphist{margin-top:14px;border-top:1px dashed #E3E3E3;padding-top:12px}
+.sliphist-h{font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.sliphist-row{display:flex;justify-content:space-between;gap:10px;width:100%;border:1px solid #EEE;background:#fff;
+  border-radius:10px;padding:9px 12px;margin-bottom:6px;font-family:inherit;font-size:12.5px;color:var(--ink);cursor:pointer;text-align:left}
+.sliphist-row[aria-pressed="true"]{border-color:var(--gold);background:#FFFBEF}
+
+/* ---- Member: badge/สถานะใหม่ ---- */
+.gbadge-overdue{background:#FDECEA;color:var(--red-strong)}
+.mgbadge.due{background:#FBF3D6;color:#B7860B}
+.mgbadge.overdue{background:#FDECEA;color:var(--red-strong)}
+.mstatus.over{background:var(--red-strong)}
+
+/* ---- Member: การ์ดค้างชำระ + นับถอยหลัง 5→1 ---- */
+.mkick{margin-top:16px;border-radius:14px;padding:14px 16px;background:#FDECEA;border:1.5px solid #F5C9C5;color:var(--red-strong)}
+.mkick-top{display:flex;align-items:center;gap:8px;font-size:15px}
+.mkick-top svg{width:20px;height:20px;flex:none}
+.mkick-sub{margin-top:6px;font-size:12.5px;font-weight:600;line-height:1.55;color:#8E1F1A}
+.mkick-n{font-size:18px;font-weight:800}
+.mkick-steps{display:flex;gap:8px;margin-top:10px}
+.mkick-steps span{flex:1;text-align:center;border-radius:8px;padding:6px 0;font-weight:800;font-size:13px;
+  background:#fff;border:1.5px solid #F5C9C5;color:#E8A29C}
+.mkick-steps span.past{background:#F7D9D6;border-color:#F7D9D6;color:#C9837D;text-decoration:line-through}
+.mkick-steps span.on{background:var(--red-strong);border-color:var(--red-strong);color:#fff;transform:scale(1.08)}
+
+/* ---- DEV: นาฬิกาจำลอง (โหลดเฉพาะตอน dev) ---- */
+.devclock{border:1px solid #E8DDB5;background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.devclock-h{font-size:12px;color:#7A6520;margin-bottom:8px}
+.devclock-h span{color:var(--ink-3)}
+.devclock-btns{display:flex;flex-wrap:wrap;gap:6px}
+.testpanel .devclock-btns button{display:inline-block;width:auto;margin:0;padding:6px 10px;font-size:12px}
+
+/* ===== หน้าวิธีใช้งาน (HowTo) — การ์ดขั้นตอนแบบมีไอคอน ===== */
+.ht-hero{display:flex;align-items:center;gap:14px;background:#fff;border:1.5px solid var(--green-line);border-radius:16px;padding:16px 18px;margin:0 0 18px}
+.ht-hero-ic{width:48px;height:48px;border-radius:13px;border:1.5px solid var(--green-line);background:transparent;display:grid;place-items:center;flex:none}
+.ht-hero b{font-size:14.5px;color:var(--ink);display:block;line-height:1.3}
+.ht-hero p{font-size:12px;color:var(--ink-2);margin:3px 0 0}
+.ht-flow{border:1.5px solid var(--green-line);border-radius:16px;background:#fff;padding:18px;margin:0 0 14px}
+.ht-flow-h{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.ht-flow-h h2{font-size:15px;font-weight:700;color:var(--ink);margin:0}
+.ht-tag{font-size:11px;font-weight:700;color:#fff;background:var(--grad);border-radius:999px;padding:4px 11px;flex:none;letter-spacing:.02em}
+.ht-steps{display:flex;flex-direction:column;gap:15px}
+.ht-step{display:flex;align-items:center;gap:13px}
+.ht-ic{width:46px;height:46px;border-radius:13px;border:1.5px solid var(--green-line);background:transparent;display:grid;place-items:center;flex:none}
+.ht-ic.sm{width:40px;height:40px;border-radius:11px}
+.ht-n{flex:none;width:18px;text-align:center;font-size:15px;font-weight:700;color:var(--green);font-style:normal}
+.ht-tx{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.35}
+.ht-tx small{display:block;font-size:11.5px;font-weight:500;color:var(--ink-3);margin-top:2px}
+.ht-note{display:flex;flex-direction:column;gap:12px;border:1.5px solid var(--green-line);border-radius:16px;background:#fff;padding:16px 18px;margin:4px 0 0}

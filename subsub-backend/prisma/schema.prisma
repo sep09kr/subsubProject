@@ -1,0 +1,259 @@
+// =====================================================================
+// SubSub · Prisma schema (PostgreSQL)
+// ปรับให้ตรง Data Dictionary v5 (branch fix/review-round1)
+// v5: + is_following, + cycle_history (Group/Subscription), Group_Pricing=effective_from/total_price,
+//   Billing_Cycle=period/started_at/ends_at/natural_ends_at, Payment.type=JOIN/CYCLE,
+//   Notification=sub_id/ref_date/status(SENT/FAILED). ตัด _owe_full/Group.deposit/TOPUP/Inactive/host
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------- Enums ----------------
+
+enum Role {
+  Host
+  Member
+}
+
+enum MemberStatus {
+  Pending // ส่งคำขอ+สลิปแล้ว รอโฮสต์อนุมัติ (จองที่นั่งแล้ว)
+  Active // อยู่ในกลุ่มแล้ว
+}
+
+enum PaymentStatus {
+  Waiting // ส่งสลิปแล้ว รอตรวจ
+  Verified // โฮสต์ยืนยันแล้ว
+  Rejected // โฮสต์ปฏิเสธ ต้องส่งใหม่
+}
+
+enum PaymentKind {
+  JOIN // แรกเข้า: ค่าบริการ pro-rata + เงินประกัน
+  CYCLE // รายรอบ: ส่วนแบ่งเต็ม (ทั้งรายเดือน/รายปี) — v5 เปลี่ยนจาก MONTHLY
+}
+
+enum NotificationStatus {
+  SENT // ส่ง LINE push สำเร็จ
+  FAILED // ส่งไม่สำเร็จ (UC-H03 ต้องบันทึก log)
+}
+
+enum BillingCycleType {
+  monthly
+  yearly
+}
+
+enum Category {
+  Entertainment
+  Music
+  Productivity
+  Other
+}
+
+enum DepositStatus {
+  HELD // เงินประกันวางอยู่
+  USED // ใช้จ่ายรอบสุดท้ายแล้ว
+  FORFEITED // ถูกยึด (โดนเตะเพราะค้างชำระ 10 วัน)
+}
+
+enum RemovedReason {
+  overdue // ค้างชำระเกิน 10 วัน (ระบบตัด)
+  left // แจ้งออกเอง
+  closed // โฮสต์ปิดกลุ่ม
+  cancelled // ยกเลิกคำขอเข้า
+}
+
+enum NotificationType {
+  BILL_DUE_3D // เตือนล่วงหน้า 3 วัน
+  BILL_DUE_TODAY // เตือนวันครบกำหนด
+  JOIN_REQUEST // แจ้งโฮสต์: มีคนขอเข้ากลุ่ม
+  SLIP_SUBMITTED // แจ้งโฮสต์: มีคนส่งสลิปรอบบิล
+  LEAVE_REQUEST // แจ้งโฮสต์: มีคนประสงค์ออก
+  LEAVE_CANCELLED // แจ้งโฮสต์: สมาชิกยกเลิกการแจ้งออก (ภายใน 7 วัน)
+  JOIN_APPROVED // แจ้งสมาชิก: เข้ากลุ่มสำเร็จ
+  JOIN_REJECTED // แจ้งสมาชิก: เข้ากลุ่มไม่สำเร็จ
+  SLIP_VERIFIED // แจ้งสมาชิก: ยืนยันยอดแล้ว
+  SLIP_REJECTED // แจ้งสมาชิก: ปฏิเสธยอด
+  HOST_REMIND // โฮสต์กดปุ่ม "เตือนสมาชิก"
+  GROUP_CLOSED // แจ้งสมาชิก: โฮสต์ปิด/ลบกลุ่ม
+}
+
+// ---------------- Models ----------------
+
+/// ผู้ใช้งาน (1 คน = 1 บัญชี LINE)
+model User {
+  id          String   @id @default(uuid()) @map("user_id")
+  lineUid     String   @unique @map("line_uid") @db.VarChar(50)
+  displayName String   @map("display_name") @db.VarChar(100)
+  picUser     String?  @map("pic_user")
+  isFollowing Boolean  @default(true) @map("is_following") // ยังเป็นเพื่อนกับ LINE OA (อัปเดตจาก webhook follow/unfollow)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  groupsOwned   Group[]        @relation("HostGroups")
+  memberships   GroupMember[]
+  payments      Payment[]
+  subscriptions Subscription[]
+  notifications Notification[]
+
+  @@map("user")
+}
+
+/// กลุ่มแชร์ค่าบริการ
+model Group {
+  id            String           @id @default(uuid()) @map("group_id")
+  hostId        String           @map("user_id")
+  serviceName   String           @map("service_name") @db.VarChar(100)
+  totalPrice    Decimal          @map("total_price") @db.Decimal(10, 2) // ราคาเต็มที่มีผลตอนนี้ (ประวัติอยู่ใน GroupPricing)
+  maxSlots      Int              @map("max_slots") // รวมโฮสต์ — โค้ดหารราคาด้วยค่านี้เสมอ
+  billingDate   DateTime         @map("billing_date") @db.Date // anchor = วันเริ่มรอบแรก
+  billingCycle  BillingCycleType @default(monthly) @map("billing_cycle")
+  billingDay    Int              @map("billing_day") // วันตัดรอบ 1–31 (ยึดวันเดิมทุกรอบ ไม่เลื่อน)
+  inviteCode    String           @unique @map("invite_code") @db.VarChar(6) // 6 ตัว A-Z+2-9 ไม่มีขีด
+  inviteCycle   DateTime?        @map("invite_cycle") @db.Date // รอบบิลที่รหัสเชิญนี้ใช้ได้ (ขึ้นรอบใหม่ = สุ่มใหม่)
+  category      Category         @default(Other)
+  bankName      String           @map("bank_name") @db.VarChar(50)
+  bankAccount   String           @map("bank_account") @db.VarChar(20)
+  accountHolder String           @map("account_holder") @db.VarChar(100)
+  cycleHistory  Json             @default("[]") @map("cycle_history") // [C3] ตารางรอบบิลก่อนเปลี่ยนวันตัดรอบ [{anchor,day,cycle,until}]
+  createdAt     DateTime         @default(now()) @map("created_at")
+  deletedAt     DateTime?        @map("deleted_at") // ลบแบบซ่อน (ประวัติใน Dashboard ยังอยู่)
+
+  host          User           @relation("HostGroups", fields: [hostId], references: [id])
+  pricing       GroupPricing[]
+  members       GroupMember[]
+  payments      Payment[]
+  cycles        BillingCycle[]
+  notifications Notification[]
+
+  @@index([hostId])
+  @@map("group")
+}
+
+/// ประวัติราคา/จำนวนคน — แก้ราคาแล้วมีผลรอบถัดไป ไม่ย้อนหลัง (B12)
+model GroupPricing {
+  id       String   @id @default(uuid()) @map("pricing_id")
+  groupId  String   @map("group_id")
+  from     DateTime @map("effective_from") @db.Date // วันเริ่มรอบบิลแรกที่ราคานี้มีผล (B12)
+  price    Decimal  @map("total_price") @db.Decimal(10, 2) // ราคาเต็มทั้งกลุ่ม
+  maxSlots Int      @map("max_slots")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, from]) // v5: UNIQUE(group_id, effective_from) — แก้ซ้ำในรอบเดียวทับรายการเดิม
+  @@map("group_pricing")
+}
+
+/// สมาชิกในกลุ่ม (รวมแถวของโฮสต์ด้วย role = Host)
+model GroupMember {
+  id               String         @id @default(uuid()) @map("member_id")
+  groupId          String         @map("group_id")
+  userId           String         @map("user_id")
+  joinedDate       DateTime       @map("joined_date") @db.Date // วันกดขอเข้า (ใช้คิด pro-rata)
+  approvedAt       DateTime?      @map("approved_at")
+  role             Role           @default(Member)
+  status           MemberStatus   @default(Pending)
+  leaving          Boolean        @default(false) // ธงกำลังจะออก
+  leaveRequestedAt DateTime?      @map("leave_requested_at") @db.Date
+  leaveEffective   DateTime?      @map("leave_effective_date") @db.Date // วันออกจริง (ระบบตัดอัตโนมัติ)
+  depositAmount    Decimal?       @map("deposit_amount") @db.Decimal(10, 2) // รายเดือน = ส่วนแบ่ง, รายปี = 0
+  depositStatus    DepositStatus? @map("deposit_status")
+  waivedCycles     Json?          @map("waived_cycles") // ISODate[] รอบที่ใช้เงินประกันจ่ายแทน
+  leftDate         DateTime?      @map("left_date") @db.Date // NULL = ยังอยู่ (ลบแบบซ่อน)
+  removedReason    RemovedReason? @map("removed_reason")
+  remindedAt       DateTime?      @map("reminded_at") // เวลาที่โฮสต์กดแจ้งเตือนล่าสุด
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([groupId])
+  @@index([userId])
+  @@map("group_member")
+}
+
+/// รอบบิลของกลุ่ม (1 แถว = 1 รอบ) — สำหรับอ้างอิง/ประวัติราคาต่อรอบ
+model BillingCycle {
+  id            String   @id @default(uuid()) @map("cycle_id")
+  groupId       String   @map("group_id")
+  period        Int // ลำดับรอบ นับต่อเนื่องข้ามตาราง (cycleIndexAt + 1)
+  startedAt     DateTime @map("started_at") @db.Date // วันเริ่มรอบ (= วันครบกำหนด D0)
+  endsAt        DateTime @map("ends_at") @db.Date // วันสิ้นสุดรอบ (= วันเริ่มรอบถัดไปจริง)
+  naturalEndsAt DateTime @map("natural_ends_at") @db.Date // วันสิ้นสุดถ้าไม่ถูกตัด (ใช้คิดสัดส่วนรอบเชื่อม [C3])
+  price         Decimal  @db.Decimal(10, 2) // ราคาเต็มของรอบ (snapshot จาก GroupPricing ณ started_at)
+  maxSlots      Int      @map("max_slots")
+
+  group    Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@unique([groupId, period])
+  @@map("billing_cycle")
+}
+
+/// การชำระเงิน / สลิป (1 แถว = ส่ง 1 ครั้ง — ส่งใหม่หลังถูกปฏิเสธ = แถวใหม่)
+model Payment {
+  id           String        @id @default(uuid()) @map("payment_id")
+  groupId      String        @map("group_id")
+  userId       String        @map("user_id")
+  cycleId      String?       @map("cycle_id") // FK ไป BillingCycle (รอบที่จ่าย — v5 อ้างรอบด้วย cycle_id)
+  kind         PaymentKind   @default(CYCLE) @map("type") // JOIN / CYCLE
+  amount       Decimal       @db.Decimal(10, 2) // backend คำนวณเอง ห้ามเชื่อยอดจาก frontend
+  slipUrl      String        @map("slip_url") // URL รูปสลิป (อัปโหลดขึ้น storage)
+  status       PaymentStatus @default(Waiting)
+  rejectReason String?       @map("reject_reason") @db.VarChar(200)
+  submittedAt  DateTime      @default(now()) @map("submitted_at") // เวลาที่ส่งสลิป
+  reviewedAt   DateTime?     @map("reviewed_at") // เวลาที่โฮสต์อนุมัติ/ปฏิเสธ
+
+  group Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id])
+  cycle BillingCycle? @relation(fields: [cycleId], references: [id])
+
+  @@index([groupId, userId])
+  @@index([cycleId])
+  @@map("payment")
+}
+
+/// ซับส่วนตัว (บันทึกรายจ่ายของตัวเอง ที่จ่ายคนเดียว)
+model Subscription {
+  id           String           @id @default(uuid()) @map("sub_id")
+  userId       String           @map("user_id")
+  serviceName  String           @map("service_name") @db.VarChar(100)
+  price        Decimal          @db.Decimal(10, 2)
+  billingCycle BillingCycleType @default(monthly) @map("billing_cycle")
+  billingDate  DateTime         @map("billing_date") @db.Date
+  billingDay   Int              @map("billing_day")
+  category     Category         @default(Other)
+  endDate      DateTime?        @map("end_date") @db.Date // ปุ่มลบ = ใส่ end_date (ยังนับย้อนหลังใน Dashboard)
+  cycleHistory Json             @default("[]") @map("cycle_history") // [C3] ตารางรอบบิลก่อนเปลี่ยนวันตัดรอบ
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  user          User           @relation(fields: [userId], references: [id])
+  notifications Notification[]
+
+  @@index([userId])
+  @@map("subscription")
+}
+
+/// ประวัติการส่งแจ้งเตือน LINE
+model Notification {
+  id          String             @id @default(uuid()) @map("noti_id")
+  userId      String             @map("user_id")
+  messageType NotificationType   @map("message_type")
+  groupId     String?            @map("group_id") // กลุ่มที่เกี่ยวข้อง (ถ้ามี)
+  subId       String?            @map("sub_id") // รายการเดี่ยวที่เกี่ยวข้อง (ถ้ามี)
+  refDate     DateTime?          @map("ref_date") @db.Date // วันครบกำหนดที่แจ้ง — ใช้กัน cron ส่งซ้ำ
+  status      NotificationStatus @default(SENT) // ผลการส่ง SENT / FAILED
+  sentAt      DateTime           @default(now()) @map("sent_at")
+
+  user  User          @relation(fields: [userId], references: [id])
+  group Group?        @relation(fields: [groupId], references: [id])
+  sub   Subscription? @relation(fields: [subId], references: [id])
+
+  @@unique([userId, messageType, groupId, refDate]) // กัน cron ส่งซ้ำเมื่อรันซ้ำ/retry
+  @@index([userId])
+  @@map("notification")
+}

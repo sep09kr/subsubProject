@@ -1,0 +1,17 @@
+# Postgres สำหรับพัฒนาในเครื่อง (ใช้: docker compose up -d)
+services:
+  db:
+    image: postgres:16
+    container_name: subsub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: subsub
+      POSTGRES_PASSWORD: subsub
+      POSTGRES_DB: subsub
+    ports:
+      - "5432:5432"
+    volumes:
+      - subsub-db-data:/var/lib/postgresql/data
+
+volumes:
+  subsub-db-data:
