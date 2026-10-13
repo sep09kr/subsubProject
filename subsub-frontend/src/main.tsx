@@ -21,6 +21,7 @@ import EditPage from './pages/EditPage';
 import DashboardPage from './pages/DashboardPage';
 import ServicesPage from './pages/ServicesPage';
 import HowToPage from './pages/HowToPage';
+import GuidePage from './pages/GuidePage';
 import SubDetailPage from './pages/SubDetailPage';
 import MemberJoin from './pages/MemberJoin';
 import MemberPay from './pages/MemberPay';
@@ -36,6 +37,7 @@ function makeRouter() {
     { path: '/', element: <Navigate to="/service" replace /> },
     { path: '/service', element: <ServicesPage /> },
     { path: '/howto', element: <HowToPage /> },
+    { path: '/guide', element: <GuidePage /> }, // เปิดจาก Rich Menu "วิธีการใช้งาน"
     { path: '/sub/:id', element: <SubDetailPage /> },
     { path: '/groups', element: <GroupsPage /> },
     { path: '/join', element: <MemberJoin /> },

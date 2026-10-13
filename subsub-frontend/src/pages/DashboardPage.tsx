@@ -97,7 +97,7 @@ export default function DashboardPage() {
               {' '}<b>{baht2(view === 'monthly' ? data.yearTotal : data.monthTotal)} บาท</b>
             </div>
             <div className="dash-hero-year">
-              ภาระเฉลี่ยต่อเดือน (รายปี ÷ 12) <b>{baht2(data.monthlyAverage)} บาท</b>
+              ภาระเฉลี่ยต่อเดือน <b>{baht2(data.monthlyAverage)} บาท</b>
             </div>
           </div>
 

@@ -9,9 +9,14 @@
 import { lazy } from 'react';
 import type { Group } from '../shared/types';
 
-export const DEV_TOOLS: boolean = __DEV_TOOLS__;
+/* เครื่องมือทดสอบเขียนข้อมูลลง localStorage (โหมด mock) เท่านั้น
+   → ตอนตั้ง VITE_API_URL (ใช้ backend จริง) ปิดทิ้ง ไม่งั้นกดแล้วไม่มีอะไรเปลี่ยนในแอป
+   อยากใช้ข้อมูลสาธิต: npm run dev:mock (อ่าน .env.mock — ไม่ใช้ backend / ไม่ใช้ LIFF) */
+const USE_BACKEND = !!import.meta.env.VITE_API_URL;
 
-export const DevPanels = __DEV_TOOLS__
+export const DEV_TOOLS: boolean = __DEV_TOOLS__ && !USE_BACKEND;
+
+export const DevPanels = __DEV_TOOLS__ && !USE_BACKEND
   ? {
       Services:    lazy(() => import('./DevPanel').then(m => ({ default: m.ServicesDevPanel }))),
       MemberGroup: lazy(() => import('./DevPanel').then(m => ({ default: m.MemberGroupDevPanel }))),
@@ -22,7 +27,7 @@ export const DevPanels = __DEV_TOOLS__
 
 /** รหัสเชิญสาธิต (DISNEY-99 / NFLX-2026 / SPOTIFY-7) — production คืน null เสมอ */
 export function resolveDemoCode(normalized: string): Promise<Group | null> {
-  return __DEV_TOOLS__
+  return __DEV_TOOLS__ && !USE_BACKEND
     ? import('./devDb').then(m => m.resolveDemoCode(normalized))
     : Promise.resolve(null);
 }

@@ -12,7 +12,8 @@ import type { ISODate } from '../shared/types';
 export const DEV_CLOCK_KEY = 'subsub_dev_day_offset';
 
 function devOffsetDays(): number {
-  if (!__DEV_TOOLS__) return 0;
+  // ต่อ backend จริง → ใช้วันจริงเสมอ (backend ไม่รู้วันที่เลื่อนไว้ฝั่งหน้าเว็บ)
+  if (!__DEV_TOOLS__ || import.meta.env.VITE_API_URL) return 0;
   try { return Number(localStorage.getItem(DEV_CLOCK_KEY) || 0) || 0; }
   catch { return 0; }
 }

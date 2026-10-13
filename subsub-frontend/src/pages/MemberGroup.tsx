@@ -14,7 +14,6 @@
 import { Suspense, useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, type MyMembershipView } from '../api';
-import type { Category } from '../shared/types';
 import { priceInfo, dueText, isYearly } from '../shared/billing';
 import { fmtDateTH, fmtDateTimeTH } from '../shared/date';
 import { Icon, MIcon, useToast, useGuard, NavBar, baht, th2, CategoryIcon } from '../ui';
@@ -26,10 +25,6 @@ import { DevPanels } from '../dev';
 import { BankInfoCard, SlipUploader, BottomSheet, ConfirmBody, ResultOverlay, KickCountdown } from './MemberUI';
 
 /* สีพื้นไอคอนหมวดหมู่ (ตามหมวดที่เลือกตอนสร้างกลุ่ม) */
-const CAT_COLOR: Record<Category, string> = {
-  Entertainment: '#EDE7FF', Music: '#FDE7F0', Productivity: '#E4F0FF', Other: '#EAF6EB',
-};
-
 const initial = (name: string) => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   const last = parts[parts.length - 1] || name || '?';
@@ -232,7 +227,7 @@ export default function MemberGroup() {
         {/* หัวการ์ดกลุ่ม: ไอคอนหมวดหมู่ + ราคาเต็ม + ราคาหาร + สถานะ */}
         <div className="mghero">
           <div className="mghero-top">
-            <span className="mghero-logo" style={{ background: CAT_COLOR[g.category], fontSize: 30 }}>
+            <span className="mghero-logo">
               <CategoryIcon category={g.category} />
             </span>
             <div>

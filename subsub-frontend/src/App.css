@@ -578,7 +578,7 @@ body{
 .mghero-top{display:flex;align-items:center;gap:16px}
 .mghero-logo{width:62px;height:62px;flex:none;border-radius:16px;overflow:hidden;
   display:flex;align-items:center;justify-content:center;line-height:1;
-  color:#fff;font-size:26px;font-weight:800;background:linear-gradient(135deg,#1b2a6b,#0b3d91)}
+  color:var(--green);font-size:30px;font-weight:800;background:#FFF6D6}
 .mghero-logo img{width:100%;height:100%;object-fit:cover;display:block}
 .mghero-top h2{font-size:26px;font-weight:800;color:var(--ink);text-transform:lowercase;line-height:1.1;word-break:break-word;overflow-wrap:anywhere}
 .activebadge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#E8F6E9;color:#2E7D32;
@@ -896,3 +896,32 @@ body{
 .ht-tx{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.35}
 .ht-tx small{display:block;font-size:11.5px;font-weight:500;color:var(--ink-3);margin-top:2px}
 .ht-note{display:flex;flex-direction:column;gap:12px;border:1.5px solid var(--green-line);border-radius:16px;background:#fff;padding:16px 18px;margin:4px 0 0}
+
+/* ---------- วิธีการใช้งาน SUBSUB! (GuidePage · Figma 278:5329) ---------- */
+.gd{padding-bottom:0;--gd-yellow:#FFDE59;--gd-green:#00BF63;font-family:'Inter','Noto Sans Thai',system-ui,sans-serif}
+.gd-hero{position:relative;display:flex;flex-direction:column;align-items:center;padding:18px 0 22px;background:#fff}
+.gd-back{position:absolute;left:22px;top:22px;z-index:1}
+.gd-logo{width:300px;height:auto;display:block}
+.gd-title{margin-top:4px;font-size:32px;line-height:42px;font-weight:800;font-style:italic;color:var(--gd-yellow);
+  letter-spacing:0;white-space:nowrap}
+.gd-title span{color:var(--gd-green)}
+.gd-sec{display:flex;flex-direction:column;align-items:center;text-align:center;font-weight:700;font-size:14px;line-height:22px}
+.gd-sec.y{background:var(--gd-yellow);color:#000}
+.gd-sec.g{background:var(--gd-green);color:#fff}
+.gd-sec h2{font-size:14px;line-height:22px;font-weight:700}
+.gd-sec p.sm{font-size:10px;line-height:14px}
+.gd-sec p.md{font-size:13px}
+.gd-row{flex-direction:row;align-items:center;text-align:center}
+.gd-img{display:block;flex:none;object-fit:cover}
+.gd-img-missing{background:rgba(255,255,255,.55);outline:1.5px dashed rgba(0,0,0,.25);outline-offset:-1.5px}
+/* ระยะตามดีไซน์ (ความสูงแต่ละแถบ 260 / 260 / 411 / 459 / 527 / 431) */
+.gd-s1{min-height:260px;padding:13px 45px 0;gap:17px}
+.gd-s2{min-height:260px;padding:5px 18px 4px 27px;gap:17px}
+.gd-s2 p{flex:1}
+.gd-s3{min-height:411px;padding:16px 25px 9px;gap:4px}
+.gd-s4{min-height:459px;padding:16px 1px 9px;gap:12px}
+.gd-s4 p{margin-top:2px}
+.gd-s5{min-height:527px;padding:33px 8px 24px;gap:22px}
+.gd-s5 p{margin-top:12px}
+.gd-s6{min-height:431px;padding:20px 0 20px 35px;gap:1px}
+.gd-s6 p{flex:1}
