@@ -3,7 +3,8 @@
    ---------------------------------------------------------------------
    frontend ส่งรูปเป็น multipart field "slip" (ย่อรูปแล้วฝั่งเครื่องผู้ใช้)
    → อัปโหลด แล้วเก็บแค่ slip_url ใน DB (ชื่อไฟล์สุ่มด้วย UUID เดาไม่ได้)
-     • ตั้ง SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY → เก็บบน Supabase Storage
+     • ตั้ง SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (service_role หรือ secret key sb_secret_...)
+       → เก็บบน Supabase Storage
        (bucket แบบ public ชื่อ SUPABASE_BUCKET, ค่าเริ่มต้น "slips") — ทุกเครื่องเปิดรูปได้
      • ไม่ตั้ง → เก็บในโฟลเดอร์ uploads/slips/ ของเครื่องที่รัน backend
        (main.ts เปิดให้โหลดที่ /api/uploads/...)
@@ -55,8 +56,12 @@ export class SlipStorageService {
       const res = await fetch(`${base}/${env.supabaseBucket}/${path}`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.supabaseServiceKey}`,
           apikey: env.supabaseServiceKey,
+          // key แบบเก่า (service_role, เป็น JWT) ต้องส่ง Authorization ด้วย
+          // key แบบใหม่ (sb_secret_...) ส่งแค่ apikey — gateway ของ Supabase แปลงให้เอง
+          ...(env.supabaseServiceKey.startsWith('eyJ')
+            ? { Authorization: `Bearer ${env.supabaseServiceKey}` }
+            : {}),
           'Content-Type': file.mimetype,
           'x-upsert': 'false',
         },

@@ -1,4 +1,6 @@
-/* ข้อมูลสาธิตเล็ก ๆ สำหรับทดสอบ (รัน: npm run db:seed) */
+/* ข้อมูลสาธิตเล็ก ๆ สำหรับทดสอบ (รัน: npm run db:seed)
+   ⚠️ DATABASE_URL ชี้ไป Supabase ที่ทีมใช้ร่วมกัน → ข้อมูลสาธิตจะไปโผล่ให้ทุกคนเห็น
+      ใช้กับ DB ในเครื่องเท่านั้น · รันซ้ำได้ (มีกลุ่ม DEMO12 อยู่แล้วจะข้าม) */
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -20,6 +22,11 @@ async function main() {
   });
 
   const anchor = '2026-10-20';
+  if (await prisma.group.findUnique({ where: { inviteCode: 'DEMO12' } })) {
+    // eslint-disable-next-line no-console
+    console.log('seed: มีกลุ่ม DEMO12 อยู่แล้ว — ข้าม');
+    return;
+  }
   const group = await prisma.group.create({
     data: {
       hostId: host.id,
