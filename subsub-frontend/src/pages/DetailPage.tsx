@@ -146,7 +146,7 @@ export default function DetailPage() {
 
   /* [B8] สลิปจริง (data URL ที่สมาชิกอัปโหลด) — ข้อมูลเก่าที่ไม่มีรูปแสดง placeholder */
   const slipView = (url?: string | null) =>
-    url && url.startsWith('data:')
+    url && /^(data:image\/|https?:\/\/|\/api\/uploads\/)/.test(url) // data URL (โหมด local) หรือรูปจาก backend
       ? (
         <a className="slip" href={url} target="_blank" rel="noreferrer" style={{ padding: 0, background: 'none', minHeight: 0 }}>
           <img src={url} alt="สลิปการโอนเงิน" style={{ width: '100%', borderRadius: 12, display: 'block' }} />
@@ -295,7 +295,7 @@ export default function DetailPage() {
               <>
                 {slipView(viewPayment.slip_url)}
                 <div className="slipmeta">
-                  <div className="av filled" />
+                  {avatar(slip.member, true)}
                   <div className="who"><b>{cycleLabel(viewPayment)}</b><span>อัปโหลดเมื่อ {fmtDateTimeTH(viewPayment.submitted_at)}</span></div>
                   <span className={'pill ' + (viewPayment.status === 'Verified' ? 'paid' : viewPayment.status === 'Waiting' ? 'review' : 'unpaid')}>
                     {PAY_STATUS_TH[viewPayment.status]}

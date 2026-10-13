@@ -20,4 +20,8 @@ export const env = {
   devAuthBypass: process.env.DEV_AUTH_BYPASS === 'true',
   /** รหัสลับสำหรับเรียก POST /api/billing/reconcile จากภายนอก (เว้นว่าง = ปิด ยกเว้นโหมด dev) */
   cronSecret: process.env.CRON_SECRET ?? '',
+  /** Supabase Storage สำหรับรูปสลิป (เว้นว่าง = เก็บในโฟลเดอร์ uploads/ ของเครื่องแทน) */
+  supabaseUrl: (process.env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
+  supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+  supabaseBucket: process.env.SUPABASE_BUCKET ?? 'slips',
 };
