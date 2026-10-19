@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { NotificationType } from '@prisma/client';
 import { LineService } from '../line/line.service';
+import { toFlexMessage, type CardContext } from './flex';
 import { PrismaService } from '../prisma/prisma.service';
 import { ISODate, isoToDate, nowDate } from '../common/billing/date.util';
 
@@ -38,7 +39,13 @@ export class NotificationsService {
     const user = await this.prisma.user.findUnique({ where: { id: params.userId } });
     // ไม่ส่งถ้าบล็อก OA (is_following = false) ตาม UC-U03
     const sent =
-      user && user.isFollowing ? await this.line.pushText(user.lineUid, params.text) : false;
+      user && user.isFollowing
+        ? await this.line.pushFlex(
+            user.lineUid,
+            toFlexMessage(params.type, params.text, await this.cardContext(params)), // [F1/F2] การ์ด Flex + โรล
+            params.text,
+          )
+        : false;
     await this.prisma.notification.create({
       data: {
         userId: params.userId,
@@ -50,6 +57,23 @@ export class NotificationsService {
         sentAt: nowDate(),
       },
     });
+  }
+
+  /** [F2] โรลของผู้รับในเรื่องนี้ + ชื่อกลุ่ม/รายการ — ดูจากข้อมูลจริง (หาไม่เจอ = การ์ดไม่มีแถวโรล) */
+  private async cardContext(p: { userId: string; groupId?: string | null; subId?: string | null }): Promise<CardContext | undefined> {
+    try {
+      if (p.subId) {
+        const s = await this.prisma.subscription.findUnique({ where: { id: p.subId }, select: { serviceName: true } });
+        return s ? { role: 'personal', name: s.serviceName } : undefined;
+      }
+      if (p.groupId) {
+        const g = await this.prisma.group.findUnique({ where: { id: p.groupId }, select: { serviceName: true, hostId: true } });
+        return g ? { role: g.hostId === p.userId ? 'host' : 'member', name: g.serviceName } : undefined;
+      }
+    } catch {
+      /* ไม่ให้แจ้งเตือนล้มเพราะหาชื่อไม่เจอ */
+    }
+    return undefined;
   }
 
   /** GET /notifications — ประวัติแจ้งเตือนของ ME */

@@ -11,8 +11,18 @@ export class LineService {
   private readonly logger = new Logger(LineService.name);
 
   async pushText(lineUid: string, text: string): Promise<boolean> {
+    return this.push(lineUid, [{ type: 'text', text }]);
+  }
+
+  /** [F1] ส่งการ์ด Flex — ถ้า LINE ไม่รับ (เช่น JSON ผิดรูป) จะส่งเป็นข้อความธรรมดาแทน ไม่ให้แจ้งเตือนหาย */
+  async pushFlex(lineUid: string, flex: Record<string, unknown>, fallbackText: string): Promise<boolean> {
+    if (await this.push(lineUid, [flex])) return true;
+    return this.pushText(lineUid, fallbackText);
+  }
+
+  private async push(lineUid: string, messages: Record<string, unknown>[]): Promise<boolean> {
     if (!env.lineMessagingToken) {
-      this.logger.debug(`[LINE push mock] -> ${lineUid}: ${text}`);
+      this.logger.debug(`[LINE push mock] -> ${lineUid}: ${JSON.stringify(messages).slice(0, 300)}`);
       return false;
     }
     try {
@@ -22,8 +32,9 @@ export class LineService {
           Authorization: `Bearer ${env.lineMessagingToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ to: lineUid, messages: [{ type: 'text', text }] }),
+        body: JSON.stringify({ to: lineUid, messages }),
       });
+      if (!res.ok) this.logger.warn(`LINE push ${res.status} -> ${lineUid}: ${(await res.text()).slice(0, 300)}`);
       return res.ok;
     } catch (e) {
       this.logger.warn(`LINE push failed -> ${lineUid}: ${(e as Error).message}`);
