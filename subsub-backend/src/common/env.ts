@@ -9,6 +9,9 @@ if (typeof proc.loadEnvFile === 'function') {
   }
 }
 
+/** ตัดช่องว่าง/ขึ้นบรรทัด/เครื่องหมายคำพูดที่ติดมาจากช่องกรอกค่า (เช่น Render) */
+const clean = (v: string | undefined): string => (v ?? '').trim().replace(/^["']|["']$/g, '').trim();
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   corsOrigins: (process.env.CORS_ORIGINS ?? '')
@@ -27,7 +30,7 @@ export const env = {
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   supabaseBucket: process.env.SUPABASE_BUCKET ?? 'slips',
   /** [T1] โหมดเดโม: true = ใช้เวลาจาก DEMO_NOW + รันงานรายวัน/ส่งแจ้งเตือนทันทีตอนเปิด server · ใช้งานจริง = false */
-  demoMode: process.env.DEMO_MODE === 'true',
+  demoMode: clean(process.env.DEMO_MODE).toLowerCase() === 'true',
   /** [T1] เวลาเริ่มของนาฬิกาเดโม (เวลาไทย 'YYYY-MM-DD HH:MM') — นาฬิกาเดินต่อจากตอนเปิด server */
-  demoNow: (process.env.DEMO_NOW ?? '').trim(),
+  demoNow: clean(process.env.DEMO_NOW),
 };

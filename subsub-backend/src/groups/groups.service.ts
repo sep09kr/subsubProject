@@ -17,6 +17,7 @@ import {
   dueText,
   firstBillingDate,
   firstYearlyDate,
+  isYearly,
   memberBillStatus,
   memberQuote,
   nextCycleStart,
@@ -288,7 +289,7 @@ export class GroupsService {
           userId: m.user_id,
           groupId: id,
           type: 'GROUP_CLOSED',
-          text: msg.groupClosed({ group: g.service_name }),
+          text: msg.groupClosed({ group: g.service_name, deposit: !isYearly(g._billing_cycle) }),
         });
       }
     }
@@ -370,7 +371,14 @@ export class GroupsService {
       userId: g.user_id,
       groupId: id,
       type: 'JOIN_REQUEST',
-      text: msg.joinRequest({ name: me.displayName, group: g.service_name, amount: q.totalDue, gid: id }),
+      text: msg.joinRequest({
+        name: me.displayName,
+        group: g.service_name,
+        amount: q.totalDue,
+        first: q.firstAmount,
+        deposit: q.deposit,
+        gid: id,
+      }),
     });
     return 'ok';
   }

@@ -26,6 +26,10 @@ async function bootstrap() {
   await app.listen(env.port);
   // eslint-disable-next-line no-console
   console.log(`SubSub backend running on http://localhost:${env.port}/api`);
+  if (env.demoMode && clockOffsetMs() === 0) {
+    // eslint-disable-next-line no-console
+    console.warn(`⚠️ [DEMO MODE] เปิดอยู่แต่อ่าน DEMO_NOW="${env.demoNow}" ไม่ได้ — ใช้เวลาจริงแทน (รูปแบบ: 2026-10-29 06:00)`);
+  }
   if (clockOffsetMs() !== 0) {
     // eslint-disable-next-line no-console
     console.warn(`⚠️ [DEMO MODE] ใช้เวลาเดโม: ${nowStamp()} · วันนี้ = ${todayTH()} — ห้ามใช้กับระบบจริง`);

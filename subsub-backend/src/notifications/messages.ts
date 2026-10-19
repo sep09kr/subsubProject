@@ -53,13 +53,24 @@ const join = (...lines: (string | null)[]): string =>
    ===================================================================== */
 
 /** 1 · JOIN_REQUEST — มีคนขอเข้ากลุ่ม + แนบสลิปแรกเข้า */
-export const joinRequest = (p: { name: string; group: string; amount: number; gid: string }) =>
+export const joinRequest = (p: {
+  name: string;
+  group: string;
+  amount: number;
+  /** [Y2] แยกยอด: รายเดือนมีเงินประกัน · รายปีไม่มี (deposit = 0) */
+  first: number;
+  deposit: number;
+  gid: string;
+}) =>
   join(
     'มีสมาชิกใหม่ขอเข้ากลุ่ม! ตรวจสลิปด่วน 🤑',
     '',
     `คุณ ${p.name} ขอเข้ากลุ่ม ${p.group} และแนบสลิปค่าแรกเข้ามาแล้ว`,
     '',
-    `ยอดเงิน: ${baht(p.amount)} บาท (ค่าบริการ + เงินประกัน)`,
+    `ยอดเงิน: ${baht(p.amount)} บาท`,
+    p.deposit > 0
+      ? `ประกอบด้วย: ค่าบริการ ${baht(p.first)} + เงินประกัน ${baht(p.deposit)} บาท`
+      : `ประกอบด้วย: ค่าบริการ ${baht(p.first)} บาท (ไม่มีเงินประกัน)`,
     go('ดูสลิปและยืนยัน', page.hostGroup(p.gid)),
     '',
     'อย่าลืมเข้าไปตรวจความถูกต้องนะ น้อง SUBSUB รอเช็กอยู่!',
@@ -114,11 +125,11 @@ export const leaveCancelled = (p: { name: string; group: string; gid: string }) 
   );
 
 /** 13b · REMOVED_OVERDUE (ถึงโฮสต์) */
-export const removedOverdueHost = (p: { name: string; group: string; gid: string }) =>
+export const removedOverdueHost = (p: { name: string; group: string; gid: string; deposit: boolean }) =>
   join(
     'ℹ️ สมาชิกถูกนำออกอัตโนมัติ',
     '',
-    `คุณ ${p.name} ค้างชำระกลุ่ม ${p.group} ครบ 10 วัน ระบบจึงนำออกจากกลุ่มและยึดเงินประกันแล้ว`,
+    `คุณ ${p.name} ค้างชำระกลุ่ม ${p.group} ครบ 10 วัน ระบบจึงนำออกจากกลุ่ม${p.deposit ? 'และยึดเงินประกัน' : ''}แล้ว`,
     'ตอนนี้มีที่ว่าง 1 ที่ ชวนเพื่อนใหม่เข้ากลุ่มได้เลย',
     '',
     go('ดูกลุ่ม/รหัสเชิญ', page.hostGroup(p.gid)),
@@ -211,14 +222,16 @@ export const billDueToday = (p: { group: string; amount: number; account: string
   );
 
 /** 11 · GROUP_CLOSED */
-export const groupClosed = (p: { group: string }) =>
+export const groupClosed = (p: { group: string; deposit: boolean }) =>
   join(
     `📢 กลุ่ม ${p.group} ปิดแล้ว`,
     '',
     'โฮสต์ได้ปิดกลุ่มนี้แล้ว จะไม่มีการเรียกเก็บค่าบริการรอบถัดไปอีก',
     'ประวัติค่าใช้จ่ายที่ผ่านมายังดูได้ในหน้าภาพรวม',
     '',
-    'หากมีเรื่องเงินประกันหรือยอดคงค้าง ทักคุยกับโฮสต์ได้โดยตรงเลย',
+    p.deposit
+      ? 'หากมีเรื่องเงินประกันหรือยอดคงค้าง ทักคุยกับโฮสต์ได้โดยตรงเลย'
+      : 'หากมียอดคงค้าง ทักคุยกับโฮสต์ได้โดยตรงเลย',
   );
 
 /** 12 · BILL_OVERDUE — เลยกำหนด 5 วัน */
@@ -228,6 +241,7 @@ export const billOverdue = (p: {
   daysLate: number;
   kickDate: ISODate | null;
   gid: string;
+  deposit: boolean;
 }) =>
   join(
     '🚨 ค่าบริการค้างชำระ',
@@ -236,17 +250,17 @@ export const billOverdue = (p: {
     '',
     `ยอดชำระ: ${baht(p.amount)} บาท`,
     p.kickDate
-      ? `⚠️ ถ้ายังไม่ชำระภายในวันที่ ${thDate(p.kickDate)} ระบบจะนำคุณออกจากกลุ่มอัตโนมัติ และยึดเงินประกัน`
-      : '⚠️ ถ้ายังไม่ชำระ ระบบจะนำคุณออกจากกลุ่มอัตโนมัติ และยึดเงินประกัน',
+      ? `⚠️ ถ้ายังไม่ชำระภายในวันที่ ${thDate(p.kickDate)} ระบบจะนำคุณออกจากกลุ่มอัตโนมัติ${p.deposit ? ' และยึดเงินประกัน' : ''}`
+      : `⚠️ ถ้ายังไม่ชำระ ระบบจะนำคุณออกจากกลุ่มอัตโนมัติ${p.deposit ? ' และยึดเงินประกัน' : ''}`,
     go('ชำระเงินและแนบสลิป', page.memberGroup(p.gid)),
   );
 
 /** 13 · REMOVED_OVERDUE (ถึงสมาชิก) */
-export const removedOverdueMember = (p: { group: string }) =>
+export const removedOverdueMember = (p: { group: string; deposit: boolean }) =>
   join(
     `😢 คุณถูกนำออกจากกลุ่ม ${p.group}`,
     '',
-    'เนื่องจากค้างชำระครบ 10 วัน ระบบจึงนำออกจากกลุ่มอัตโนมัติ และยึดเงินประกันแล้ว',
+    `เนื่องจากค้างชำระครบ 10 วัน ระบบจึงนำออกจากกลุ่มอัตโนมัติ${p.deposit ? ' และยึดเงินประกัน' : ''}แล้ว`,
     'ถ้าอยากกลับเข้ากลุ่ม ขอรหัสเชิญใหม่จากโฮสต์ได้เลย',
   );
 

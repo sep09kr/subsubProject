@@ -161,7 +161,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           groupId: g.group_id,
           type,
           text: why === 'overdue'
-            ? msg.removedOverdueMember({ group: g.service_name })
+            ? msg.removedOverdueMember({ group: g.service_name, deposit: !isYearly(g._billing_cycle) })
             : msg.memberLeftMember({ group: g.service_name }),
           refDate: date,
         });
@@ -170,7 +170,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           groupId: g.group_id,
           type,
           text: why === 'overdue'
-            ? msg.removedOverdueHost({ name, group: g.service_name, gid: g.group_id })
+            ? msg.removedOverdueHost({ name, group: g.service_name, gid: g.group_id, deposit: !isYearly(g._billing_cycle) })
             : msg.memberLeftHost({ name, group: g.service_name, gid: g.group_id }),
           refDate: date,
         });
@@ -280,6 +280,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
               daysLate: bill.daysLate,
               kickDate: bill.kickDate,
               gid: g.group_id,
+              deposit: !isYearly(g._billing_cycle),
             }),
           });
         }

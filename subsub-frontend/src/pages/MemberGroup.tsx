@@ -317,7 +317,7 @@ export default function MemberGroup() {
                 <p className="mrenew-note">กรุณาตอบภายใน {fmtDateTH(renew.close)} — ถ้าไม่ตอบ ระบบจะแจ้งออกให้อัตโนมัติ</p>
                 <div className="mrenew-actions">
                   <button className="btn primary" disabled={busy} onClick={doRenew}>อยู่ต่อ</button>
-                  <button className="btn ghost" disabled={busy} onClick={renewToLeave}>แจ้งออก</button>
+                  <button className="btn danger" disabled={busy} onClick={renewToLeave}>แจ้งออก</button>
                 </div>
               </div>
             )}

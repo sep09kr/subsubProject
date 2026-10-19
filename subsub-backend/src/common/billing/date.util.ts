@@ -41,7 +41,7 @@ let offsetMs: number | null = null;
 export function clockOffsetMs(): number {
   if (offsetMs !== null) return offsetMs;
   offsetMs = 0;
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(env.demoNow);
+  const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2})[:.](\d{2}))?$/.exec(env.demoNow);
   if (env.demoMode && m) {
     // DEMO_NOW เป็นเวลาไทย (UTC+7)
     const demo = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0) - 7, +(m[5] ?? 0));
