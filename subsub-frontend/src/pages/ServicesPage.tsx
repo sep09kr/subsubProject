@@ -180,9 +180,9 @@ export default function ServicesPage() {
                 <div className="gbot">
                   <span className="seats">
                     {r.kind === 'group'
-                      ? <>สมาชิก <b>{r.memberCount}/{r.maxSlots}</b> คน
+                      ? <><span>สมาชิก <b>{r.memberCount}/{r.maxSlots}</b> คน</span>
                           <span className={'statechip ' + STATE_BADGE[r.state].cls}>{STATE_BADGE[r.state].text}</span></>
-                      : <>รายจ่ายส่วนตัว · ชำระเอง
+                      : <><span>รายจ่ายส่วนตัว · ชำระเอง</span>
                           {(() => { const b = soloBadge(r.pay); return b && <span className={'statechip ' + b.cls}>{b.text}</span>; })()}</>}
                   </span>
                   <span className="amt">{baht2(r.amount)} บาท/{r.unit}</span>
