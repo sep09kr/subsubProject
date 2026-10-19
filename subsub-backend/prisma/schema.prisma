@@ -82,6 +82,20 @@ enum NotificationType {
   SLIP_REJECTED // แจ้งสมาชิก: ปฏิเสธยอด
   HOST_REMIND // โฮสต์กดปุ่ม "เตือนสมาชิก"
   GROUP_CLOSED // แจ้งสมาชิก: โฮสต์ปิด/ลบกลุ่ม
+  BILL_OVERDUE // แจ้งสมาชิก: ค้างชำระ (เลยกำหนด 5 วัน)
+  REMOVED_OVERDUE // แจ้งสมาชิก+โฮสต์: ถูกนำออกเพราะค้างชำระครบ 10 วัน
+  MEMBER_LEFT // แจ้งสมาชิก+โฮสต์: ถึงวันออกจริงหลังแจ้งออก
+  GROUP_UPDATED // แจ้งสมาชิก: โฮสต์แก้ราคา/จำนวนคน/วันตัดรอบ
+  SLIP_PENDING // แจ้งโฮสต์: สลิปรอตรวจเกิน 24 ชม.
+  HOST_DUE_SUMMARY // แจ้งโฮสต์: สรุปวันครบกำหนด
+  JOIN_CANCELLED // แจ้งโฮสต์: สมาชิกยกเลิกคำขอเข้ากลุ่ม
+  BILL_DUE_7D // เตือนล่วงหน้า 7 วัน (รายปี)
+  GROUP_FULL // แจ้งโฮสต์: กลุ่มเต็ม
+  SUB_OVERDUE_1D // [S1] รายการเดี่ยว: ค้างชำระ 1 วัน
+  SUB_OVERDUE_7D // [S1] รายการเดี่ยว: ค้างชำระ 7 วัน
+  RENEW_OPEN // [Y1] รายปี: เปิดช่วงยืนยันต่ออายุ (ถึงสมาชิก)
+  RENEW_LAST_DAY // [Y1] รายปี: วันสุดท้ายของช่วงยืนยัน (ถึงสมาชิกที่ยังไม่ตอบ)
+  RENEW_SUMMARY // [Y1] รายปี: สรุปผลหลังปิดช่วง (ถึงโฮสต์)
 }
 
 // ---------------- Models ----------------
@@ -167,6 +181,7 @@ model GroupMember {
   leftDate         DateTime?      @map("left_date") @db.Date // NULL = ยังอยู่ (ลบแบบซ่อน)
   removedReason    RemovedReason? @map("removed_reason")
   remindedAt       DateTime?      @map("reminded_at") // เวลาที่โฮสต์กดแจ้งเตือนล่าสุด
+  renewConfirmedFor DateTime?     @map("renew_confirmed_for") @db.Date // [Y1] รายปี: วันต่ออายุที่ยืนยันอยู่ต่อแล้ว
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id])
@@ -229,6 +244,7 @@ model Subscription {
   category     Category         @default(Other)
   endDate      DateTime?        @map("end_date") @db.Date // ปุ่มลบ = ใส่ end_date (ยังนับย้อนหลังใน Dashboard)
   cycleHistory Json             @default("[]") @map("cycle_history") // [C3] ตารางรอบบิลก่อนเปลี่ยนวันตัดรอบ
+  paidThrough  DateTime?        @map("paid_through") @db.Date // [S1] จ่ายครอบคลุมถึงวันนี้ (รอบที่เริ่ม ≤ วันนี้ = จ่ายแล้ว)
   createdAt    DateTime         @default(now()) @map("created_at")
 
   user          User           @relation(fields: [userId], references: [id])

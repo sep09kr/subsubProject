@@ -20,8 +20,14 @@ export const env = {
   devAuthBypass: process.env.DEV_AUTH_BYPASS === 'true',
   /** รหัสลับสำหรับเรียก POST /api/billing/reconcile จากภายนอก (เว้นว่าง = ปิด ยกเว้นโหมด dev) */
   cronSecret: process.env.CRON_SECRET ?? '',
+  /** LIFF ID สำหรับลิงก์ในข้อความแจ้งเตือน LINE (เว้นว่าง = ไม่ใส่ลิงก์) */
+  liffId: process.env.LIFF_ID ?? '2010743300-aL31Gvq4',
   /** Supabase Storage สำหรับรูปสลิป (เว้นว่าง = เก็บในโฟลเดอร์ uploads/ ของเครื่องแทน) */
   supabaseUrl: (process.env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   supabaseBucket: process.env.SUPABASE_BUCKET ?? 'slips',
+  /** [T1] โหมดเดโม: true = ใช้เวลาจาก DEMO_NOW + รันงานรายวัน/ส่งแจ้งเตือนทันทีตอนเปิด server · ใช้งานจริง = false */
+  demoMode: process.env.DEMO_MODE === 'true',
+  /** [T1] เวลาเริ่มของนาฬิกาเดโม (เวลาไทย 'YYYY-MM-DD HH:MM') — นาฬิกาเดินต่อจากตอนเปิด server */
+  demoNow: (process.env.DEMO_NOW ?? '').trim(),
 };

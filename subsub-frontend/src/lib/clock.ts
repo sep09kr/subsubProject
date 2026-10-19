@@ -18,10 +18,28 @@ function devOffsetDays(): number {
   catch { return 0; }
 }
 
+/* [T1] ต่อ backend จริง → ใช้เวลาเดียวกับ backend (DEMO_MODE / DEMO_NOW ใน .env ของ backend) */
+let serverOffsetMs = 0;
+
+/** ดึงวันของระบบจาก backend (GET /api/clock) — เรียกครั้งเดียวตอนเปิดแอป · ล้มเหลว = ใช้เวลาจริง */
+export async function syncServerClock(baseUrl: string): Promise<void> {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 5000);
+    const res = await fetch(baseUrl.replace(/\/+$/, '') + '/api/clock', { signal: ctl.signal });
+    clearTimeout(t);
+    if (!res.ok) return;
+    const { offsetMs } = (await res.json()) as { offsetMs?: number };
+    serverOffsetMs = Number.isFinite(offsetMs) ? Number(offsetMs) : 0;
+    if (serverOffsetMs) console.warn('[TEST CLOCK] ใช้วันจำลองจาก backend:', toISODateTH(now()));
+  } catch { /* ใช้เวลาจริง */ }
+}
+
 /** เวลาปัจจุบัน (instant) */
 export function now(): Date {
   const off = devOffsetDays();
-  return off ? new Date(Date.now() + off * 86_400_000) : new Date();
+  if (off) return new Date(Date.now() + off * 86_400_000);
+  return serverOffsetMs ? new Date(Date.now() + serverOffsetMs) : new Date();
 }
 
 /** วันนี้ตามปฏิทินไทย 'YYYY-MM-DD' */

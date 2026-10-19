@@ -53,6 +53,12 @@ export interface MyMembershipView {
   reminder: string | null;       // timestamp ที่โฮสต์กดแจ้งเตือนล่าสุด
   latestSlip: string | null;     // URL รูปสลิปล่าสุดของฉัน
   canCancelLeave: boolean;
+  /** [Y1] รายปี: อยู่ในช่วงยืนยันต่ออายุและยังไม่ตอบ → แสดง pop-up อยู่ต่อ/แจ้งออก */
+  renew: { renewal: ISODate; close: ISODate; amount: number } | null;
+  /** [Y1] รายปี: ยืนยันอยู่ต่อรอบนี้แล้ว (วันต่ออายุ) */
+  renewConfirmed: ISODate | null;
+  /** [Y1] รายปี: ระบบแจ้งออกให้อัตโนมัติเพราะไม่ตอบในช่วงยืนยัน */
+  autoLeft: boolean;
 }
 
 export type ApproveResult = 'ok' | 'notfound' | 'not_waiting' | 'full' | 'forbidden';
@@ -92,6 +98,8 @@ export interface DataSource {
   cancelSlip(groupId: string): Promise<boolean>;
   cancelJoin(groupId: string): Promise<boolean>;
   requestLeave(groupId: string): Promise<{ waived: ISODate | null; effective: ISODate } | null>;
+  /** [Y1] รายปี: ยืนยันอยู่ต่อรอบต่ออายุถัดไป */
+  confirmRenew(groupId: string): Promise<boolean>;
   cancelLeave(groupId: string): Promise<CancelLeaveResult>;
 
   /* ---------- รายจ่ายส่วนตัว ---------- */
@@ -101,6 +109,9 @@ export interface DataSource {
   updateSubscription(subId: string, input: SubscriptionInput): Promise<Subscription | null>;
   /** ลบ = ใส่ end_date (ยอดย้อนหลังยังอยู่ใน Dashboard) */
   endSubscription(subId: string): Promise<boolean>;
+  /** [S1] กดจ่ายเงินแล้ว / ยกเลิกการจ่ายรอบปัจจุบัน (รายการเดี่ยว) */
+  markSubscriptionPaid(subId: string): Promise<Subscription | null>;
+  unmarkSubscriptionPaid(subId: string): Promise<Subscription | null>;
 
   /* ---------- Dashboard ---------- */
   getDashboard(year?: number): Promise<DashboardData>;

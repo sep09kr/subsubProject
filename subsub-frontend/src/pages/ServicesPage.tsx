@@ -10,10 +10,11 @@ import { Suspense, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, type MemberCardState, type MemberGroupRow } from '../api';
 import type { GroupRow, Subscription, Category, Role } from '../shared/types';
-import { priceInfo, dueText, upcomingDue, sharesAt, type CycleSource } from '../shared/billing';
+import { priceInfo, dueText, upcomingDue, sharesAt, soloPayStatus, type CycleSource, type SoloPay } from '../shared/billing';
+import { diffDays } from '../shared/date';
 import { fromSatang } from '../shared/money';
 import { todayTH } from '../lib/clock';
-import { CATEGORY_LABEL, cycleUnit } from '../lib/display';
+import { CATEGORY_LABEL, cycleUnit, soloBadge } from '../lib/display';
 import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
 import { Icon, NavBar, useToast, CategoryIcon, baht2, BrandLogo } from '../ui';
@@ -24,7 +25,7 @@ type GState = 'host' | MemberCardState;
 type Row =
   | { kind: 'group'; id: string; name: string; category: Category; amount: number; unit: string;
       role: Role; state: GState; memberCount: number; maxSlots: number; due: DueMeta; group: GroupRow }
-  | { kind: 'solo'; id: string; name: string; category: Category; amount: number; unit: string; due: DueMeta; sub: Subscription };
+  | { kind: 'solo'; id: string; name: string; category: Category; amount: number; unit: string; due: DueMeta; sub: Subscription; pay: SoloPay };
 
 type Filter = Category | 'all';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -49,6 +50,7 @@ const STATE_BADGE: Record<GState, { cls: string; text: string }> = {
 /* วันครบกำหนด (มาตรฐานเดียวกับหน้า Member) — [B6/B7] คำนวณจากรอบบิลตามเวลาไทย */
 const dueMetaOf = (src: CycleSource): DueMeta => dueText(upcomingDue(src, todayTH()).days);
 const memberDue = (m: MemberGroupRow): DueMeta => ({ text: m.dueText, urgent: m.dueUrgent, days: m.bill.daysUntilDue ?? 0 });
+
 
 export default function ServicesPage() {
   const navigate = useNavigate();
@@ -79,12 +81,16 @@ export default function ServicesPage() {
         due: mr ? memberDue(mr) : dueMetaOf(g), group: g,
       };
     });
-    const soloRows: Row[] = subs.filter(s => !s.end_date).map(s => ({
-      kind: 'solo', id: s.sub_id, name: s.service_name, category: s.category,
-      amount: Number(s.price), unit: cycleUnit(s._billing_cycle), due: dueMetaOf(s), sub: s,
-    }));
+    const soloRows: Row[] = subs.filter(s => !s.end_date).map(s => {
+      const pay = soloPayStatus(s, today);   // [S1]
+      return {
+        kind: 'solo', id: s.sub_id, name: s.service_name, category: s.category,
+        amount: Number(s.price), unit: cycleUnit(s._billing_cycle), sub: s, pay,
+        due: pay.state === 'unpaid' ? dueText(-pay.days) : dueText(diffDays(today, pay.due)),
+      };
+    });
     // [C1/H3] ยอดสรุปมาจาก Dashboard (นับเฉพาะกลุ่มที่อนุมัติแล้ว + รายปีไม่ถูกนับทุกเดือน)
-    return { rows: [...groupRows, ...soloRows], monthTotal: dash.monthTotal, yearTotal: dash.yearTotal, monthlyAverage: dash.monthlyAverage };
+    return { rows: [...groupRows, ...soloRows], monthTotal: dash.monthTotal, monthlyAverage: dash.monthlyAverage };
   }, []);
   const { data, loading, reload } = useLoader(load);
   const rows = data?.rows ?? [];
@@ -101,8 +107,8 @@ export default function ServicesPage() {
     <div className="phone">
       <header className="topbar" style={{ justifyContent: 'space-between' }}>
         <BrandLogo />
-        <button className="back" aria-label="วิธีใช้งาน" style={{ color: 'var(--gold)' }}
-          onClick={() => navigate('/howto')}>
+        <button className="back" aria-label="วิธีการใช้งาน" style={{ color: 'var(--gold)' }}
+          onClick={() => navigate('/guide')}>
           {Icon.bang}
         </button>
       </header>
@@ -117,7 +123,6 @@ export default function ServicesPage() {
               <div className="dash-hero-amount">{baht2(data?.monthTotal ?? 0)} <span>บาท</span></div>
               <div className="dash-hero-divider" />
               <div className="dash-hero-year">เฉลี่ยต่อเดือน <b>{baht2(data?.monthlyAverage ?? 0)} บาท</b></div>
-              <div className="dash-hero-year">ค่าใช้จ่ายสะสมปีนี้ <b>{baht2(data?.yearTotal ?? 0)} บาท</b></div>
             </div>
           )}
 
@@ -177,10 +182,14 @@ export default function ServicesPage() {
                     {r.kind === 'group'
                       ? <>สมาชิก <b>{r.memberCount}/{r.maxSlots}</b> คน
                           <span className={'statechip ' + STATE_BADGE[r.state].cls}>{STATE_BADGE[r.state].text}</span></>
-                      : <>รายจ่ายส่วนตัว · ชำระเอง</>}
+                      : <>รายจ่ายส่วนตัว · ชำระเอง
+                          {(() => { const b = soloBadge(r.pay); return b && <span className={'statechip ' + b.cls}>{b.text}</span>; })()}</>}
                   </span>
                   <span className="amt">{baht2(r.amount)} บาท/{r.unit}</span>
                 </div>
+                {r.kind === 'solo' && r.pay.state === 'unpaid' && (
+                  <div className="solo-hint">จ่ายแล้ว? แตะเพื่อเข้าไปกด “จ่ายเงินแล้ว”</div>
+                )}
               </div>
             ))
           )}

@@ -8,9 +8,8 @@
    รูปภาพ: วางไฟล์ที่ export จาก Figma ไว้ใน public/guide/ (ดู GUIDE_IMG ด้านล่าง)
    ===================================================================== */
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
-import { closeLiffWindow } from '../lib/liff';
 import logoUrl from '../assets/logo.png';
 
 /** รูปประกอบแต่ละขั้น — ชื่อไฟล์ใน public/guide/ ↔ node ใน Figma */
@@ -36,20 +35,11 @@ function GuideImg({ k, radius = 7 }: { k: ImgKey; radius?: number }) {
 
 export default function GuidePage() {
   const navigate = useNavigate();
-  const location = useLocation();
-
-  // เข้ามาจากหน้าอื่นในแอป → ย้อนกลับปกติ
-  // เปิดตรงจาก Rich Menu (ไม่มีประวัติ) → ปิดหน้าต่าง LIFF กลับไปแชท / นอก LINE ไปหน้าบริการ
-  const goBack = () => {
-    if (location.key !== 'default') navigate(-1);
-    else if (!closeLiffWindow()) navigate('/service', { replace: true });
-  };
-
   return (
     <div className="phone">
       <main className="screen gd">
         <header className="gd-hero">
-          <button className="back gd-back" onClick={goBack} aria-label="ย้อนกลับ">{Icon.back}</button>
+          <button className="back gd-back" aria-label="กลับหน้าหลัก" onClick={() => navigate('/service')}>{Icon.back}</button>
           <img className="gd-logo" src={logoUrl} alt="SUBSUB!" />
           <h1 className="gd-title">วิธีการใช้งาน <span>SUBSUB!</span></h1>
         </header>

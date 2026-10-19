@@ -7,10 +7,10 @@
 import { useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { upcomingDue, billingDayOf, isYearly } from '../shared/billing';
+import { billingDayOf, isYearly, soloPayStatus } from '../shared/billing';
 import { fmtDateTH } from '../shared/date';
 import { todayTH } from '../lib/clock';
-import { CATEGORY_LABEL, cycleUnit } from '../lib/display';
+import { CATEGORY_LABEL, cycleUnit, soloBadge } from '../lib/display';
 import { useLoader } from '../lib/useLoader';
 import { Icon, NavBar, useToast, useGuard, CategoryIcon, baht2 } from '../ui';
 import AddServiceForm from './AddServiceForm';
@@ -26,6 +26,7 @@ export default function SubDetailPage() {
   const { busy, guard } = useGuard(show);
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [confirmUndo, setConfirmUndo] = useState(false);
 
   const load = useCallback(() => api.getSubscription(id), [id]);
   const { data: sub, loading, reload } = useLoader(load);
@@ -37,6 +38,21 @@ export default function SubDetailPage() {
     setConfirmDel(false);
     show('ลบ “' + name + '” แล้ว');
     setTimeout(() => navigate('/service'), 700);
+  });
+
+  /* [S1] จ่ายแล้ว / ยกเลิกการจ่ายรอบนี้ */
+  const doPaid = () => guard(async () => {
+    if (!sub) return;
+    await api.markSubscriptionPaid(sub.sub_id);
+    await reload();
+    show('บันทึกการจ่ายแล้ว');
+  });
+  const doUndo = () => guard(async () => {
+    if (!sub) return;
+    await api.unmarkSubscriptionPaid(sub.sub_id);
+    setConfirmUndo(false);
+    await reload();
+    show('ยกเลิกการจ่ายรอบนี้แล้ว');
   });
 
   if (loading) {
@@ -56,6 +72,9 @@ export default function SubDetailPage() {
       </div>
     );
   }
+
+  const pay = soloPayStatus(sub, todayTH());
+  const badge = soloBadge(pay);
 
   return (
     <div className="phone">
@@ -91,8 +110,21 @@ export default function SubDetailPage() {
             <div className="dash-card-title">ข้อมูลรายการ</div>
             <div className="due"><span>หมวดหมู่</span><b>{CATEGORY_LABEL[sub.category]}</b></div>
             <div className="due"><span>รอบบิล</span><b>{isYearly(sub._billing_cycle) ? 'รายปี' : `รายเดือน · ทุกวันที่ ${billingDayOf(sub)}`}</b></div>
-            <div className="due" style={{ marginBottom: 0 }}><span>ครบกำหนดถัดไป</span><b>{thDate(upcomingDue(sub, todayTH()).date)}</b></div>
+            {pay.state === 'unpaid'
+              ? <div className="due"><span>ค้างตั้งแต่</span><b>{thDate(pay.since)}</b></div>
+              : <div className="due"><span>ครบกำหนดถัดไป</span><b>{thDate(pay.due)}</b></div>}
+            <div className="due" style={{ marginBottom: 0 }}><span>สถานะ</span>
+              {badge ? <span className={'statechip ' + badge.cls}>{badge.text}</span> : <b>ยังไม่ถึงรอบแรก</b>}
+            </div>
           </div>
+
+          {/* [S1] จ่ายเงินแล้ว */}
+          {pay.state === 'unpaid' && (
+            <button className="btn primary" style={{ marginTop: 16 }} disabled={busy} onClick={doPaid}>จ่ายเงินแล้ว</button>
+          )}
+          {pay.state === 'paid' && (
+            <button className="link-undo" disabled={busy} onClick={() => setConfirmUndo(true)}>กดผิด? ยกเลิกการจ่ายรอบนี้</button>
+          )}
 
           {/* actions */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 22 }}>
@@ -112,6 +144,20 @@ export default function SubDetailPage() {
           onClose={() => setEditing(false)}
           onSaved={async (name) => { setEditing(false); await reload(); show('บันทึกการแก้ไข “' + name + '” เรียบร้อย'); }}
         />
+      )}
+
+      {/* [S1] ยืนยันยกเลิกการจ่าย */}
+      {confirmUndo && (
+        <div className="veil" onClick={e => { if (e.target === e.currentTarget) setConfirmUndo(false); }}>
+          <div className="modal" style={{ textAlign: 'center' }}>
+            <h3>ยกเลิกการจ่ายรอบนี้?</h3>
+            <p className="sub">“{sub.service_name}” จะกลับเป็นสถานะยังไม่จ่าย</p>
+            <div className="modal-actions">
+              <button className="btn solid-danger" disabled={busy} onClick={doUndo}>ยกเลิกการจ่าย</button>
+              <button className="btn ghost" onClick={() => setConfirmUndo(false)}>ไม่ใช่</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ยืนยันการลบ */}

@@ -201,6 +201,21 @@ export function upcomingDue(s: CycleSource, date: ISODate): { date: ISODate; day
   return { date: nx, days: diffDays(date, nx) };
 }
 
+/** [S1] สถานะจ่ายของรายการเดี่ยว — paid_through: รอบที่เริ่มก่อนหรือตรงวันนี้ถือว่าจ่ายแล้ว
+    unpaid: days 0 = ครบกำหนดวันนี้ (ยังไม่จ่าย), n ≥ 1 = ค้างชำระวันที่ n นับจากรอบแรกที่ยังไม่จ่าย
+            rounds = จำนวนรอบที่ค้าง (ขึ้นรอบใหม่แล้วยังไม่จ่าย → นับวันต่อ + รอบเพิ่ม) */
+export type SoloPay =
+  | { state: 'none'; due: ISODate }
+  | { state: 'paid'; due: ISODate }
+  | { state: 'unpaid'; since: ISODate; days: number; rounds: number };
+export function soloPayStatus(s: CycleSource & { paid_through?: string | null }, today: ISODate): SoloPay {
+  const cur = currentCycleStart(s, today);
+  if (cur === null) return { state: 'none', due: nextCycleStart(s, today) };
+  const since = s.paid_through ? nextCycleStart(s, s.paid_through) : cycleStart(s, 0);
+  if (since > today) return { state: 'paid', due: nextCycleStart(s, today) };
+  return { state: 'unpaid', since, days: diffDays(since, today), rounds: cycleStartsBetween(s, since, today).length };
+}
+
 /** [C3] เปลี่ยนวันตัดรอบ/ประเภทรอบ — คืนค่าตารางใหม่ (ไม่แก้ object เดิม) */
 export function rescheduleCycles(
   s: CycleSource,
@@ -519,12 +534,54 @@ export function planLeave(
   today: ISODate,
 ): { waived: ISODate | null; effective: ISODate } {
   if (isYearly(g._billing_cycle)) {
+    // [Y1] ยืนยันอยู่ต่อแล้วและเลยช่วงยืนยัน → ผูกพันรอบปีหน้าแล้ว ออกได้ตอนต่ออายุครั้งถัดไป
+    const w = renewalWindow(g, today);
+    if (w && m._renew_confirmed === w.renewal && today > w.close) {
+      return { waived: null, effective: nextCycleStart(g, w.renewal) };
+    }
     return { waived: null, effective: nextCycleStart(g, today) };
   }
   let waived = nextCycleStart(g, today);
   if (paymentForCycle(payments, waived)?.status === 'Verified') waived = nextCycleStart(g, waived);
   if (waived <= m.joined_date) waived = nextCycleStart(g, m.joined_date);
   return { waived, effective: nextCycleStart(g, waived) };
+}
+
+/* =====================================================================
+   [Y1] รายปี: ยืนยันต่ออายุ (ไม่เก็บเงินประกัน)
+   ช่วงยืนยัน = 39 → 32 วันก่อนวันต่ออายุ (รอบ 1 ม.ค. → 23–30 พ.ย.)
+   ไม่ตอบจนปิดช่วง = แจ้งออกอัตโนมัติ ออกวันต่ออายุ (ยกเลิกไม่ได้ ต้องขอรหัสเข้าใหม่)
+   ===================================================================== */
+export const RENEW_OPEN_BEFORE_DAYS = 39;
+export const RENEW_CLOSE_BEFORE_DAYS = 32;
+
+/** ช่วงยืนยันของรอบต่ออายุถัดไป (null = ไม่ใช่กลุ่มรายปี) */
+export function renewalWindow(g: Group, today: ISODate): { renewal: ISODate; open: ISODate; close: ISODate } | null {
+  if (!isYearly(g._billing_cycle)) return null;
+  const renewal = nextCycleStart(g, today);
+  return { renewal, open: addDays(renewal, -RENEW_OPEN_BEFORE_DAYS), close: addDays(renewal, -RENEW_CLOSE_BEFORE_DAYS) };
+}
+
+/** สมาชิกคนนี้ต้องยืนยันต่ออายุไหม — phase 'open' = อยู่ในช่วงยืนยัน, 'closed' = เลยช่วงแล้วยังไม่ตอบ (→ แจ้งออกอัตโนมัติ) */
+export function renewNeeded(
+  g: Group, m: Member, today: ISODate,
+): { renewal: ISODate; open: ISODate; close: ISODate; phase: 'open' | 'closed' } | null {
+  const w = renewalWindow(g, today);
+  if (!w || m.role === 'Host' || m.status !== 'Active' || m.left_date || m.leaving) return null;
+  if (m.joined_date >= w.open) return null;           // เข้ากลุ่มช่วงยืนยันหรือหลังจากนั้น = ตั้งใจอยู่ต่อแล้ว
+  if (m._renew_confirmed === w.renewal) return null;  // ยืนยันแล้ว
+  if (today < w.open) return null;
+  return { ...w, phase: today <= w.close ? 'open' : 'closed' };
+}
+
+/** ยกเลิกการแจ้งออกได้ไหม: ภายใน 7 วันหลังแจ้ง · รายปีต้องไม่เลยช่วงยืนยันของรอบที่จะออก */
+export function leaveCancellable(g: Group, m: Member, today: ISODate): boolean {
+  if (!m.leaving) return false;
+  if (m._leave_at && diffDays(m._leave_at, today) > LEAVE_CANCEL_WINDOW_DAYS) return false;
+  if (isYearly(g._billing_cycle) && m._leave_effective) {
+    return today <= addDays(m._leave_effective, -RENEW_CLOSE_BEFORE_DAYS);
+  }
+  return true;
 }
 
 /* =====================================================================
@@ -569,13 +626,14 @@ export function memberCharges(
 
 /** ยอดของรายการเดี่ยวระหว่าง [from, to] */
 export function subscriptionCharges(
-  s: CycleSource & { price: string; end_date?: string | null },
+  s: CycleSource & { price: string; end_date?: string | null; paid_through?: string | null },
   from: ISODate,
   to: ISODate,
 ): Charge[] {
   const price = toSatang(s.price);
   return cycleStartsBetween(s, from, to)
     .filter((d) => !s.end_date || d <= s.end_date)
+    .filter((d) => !!s.paid_through && d <= s.paid_through) // [S1] นับเฉพาะรอบที่กดจ่ายแล้ว
     .map((d) => {
       const f = cycleFraction(s, d);
       return { date: d, amount: fromSatang(prorate(price, f.num, f.den)) };

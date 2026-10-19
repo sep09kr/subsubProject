@@ -6,13 +6,19 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import type { User as PrismaUser } from '@prisma/client';
 import { BillingService } from '../billing/billing.service';
 import { StoreService } from '../data/store.service';
+import * as msg from '../notifications/messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
-  LEAVE_CANCEL_WINDOW_DAYS,
+  RENEW_CLOSE_BEFORE_DAYS,
+  isYearly,
+  leaveCancellable,
   memberBillStatus,
+  nextCycleStart,
   planLeave,
+  renewNeeded,
+  shareAt,
 } from '../common/billing/billing.engine';
-import { diffDays, todayTH } from '../common/billing/date.util';
+import { addDays, nowStamp, todayTH } from '../common/billing/date.util';
 import type { CancelLeaveResult, ISODate, MyMembershipView } from '../common/billing/types';
 
 @Injectable()
@@ -46,23 +52,41 @@ export class MembersService {
       }
     }
     const latest = payments[0];
+    // [Y1] รายปี: ยืนยันต่ออายุ
+    const rn = cur && g ? renewNeeded(g, cur, today) : null;
+    const yearly = !!g && isYearly(g._billing_cycle);
+    const nextRenewal = cur && g && yearly ? nextCycleStart(g, today) : null;
     return {
       group: cur && g ? await this.store.groupDetail(g, today) : null,
       bill: cur && g ? memberBillStatus(g, cur, payments, today) : null,
       ended,
       reminder: cur?._reminded_at ?? null,
       latestSlip: latest && latest.slip_url ? latest.slip_url : null,
-      canCancelLeave:
-        !!cur?.leaving && (!cur._leave_at || diffDays(cur._leave_at, today) <= LEAVE_CANCEL_WINDOW_DAYS),
+      canCancelLeave: !!cur && !!g && leaveCancellable(g, cur, today),
+      renew: rn && rn.phase === 'open' && g ? { renewal: rn.renewal, close: rn.close, amount: shareAt(g, rn.renewal) } : null,
+      renewConfirmed: nextRenewal && cur?._renew_confirmed === nextRenewal ? nextRenewal : null,
+      autoLeft:
+        yearly && !!cur?.leaving && !!cur._leave_at && !!cur._leave_effective &&
+        cur._leave_at > addDays(cur._leave_effective, -RENEW_CLOSE_BEFORE_DAYS),
     };
   }
 
   /** DELETE /groups/:id/join — ยกเลิกคำขอเข้ากลุ่ม (ยังไม่อนุมัติ) → ปล่อยที่นั่ง */
-  async cancelJoin(uid: string, groupId: string): Promise<boolean> {
-    const mine = await this.store.currentMember(groupId, uid);
+  async cancelJoin(me: PrismaUser, groupId: string): Promise<boolean> {
+    const mine = await this.store.currentMember(groupId, me.id);
     if (!mine || mine.status !== 'Pending') return false;
     this.store.release(mine, todayTH(), 'cancelled');
     await this.store.saveMember(mine);
+    // D) แจ้งโฮสต์ว่าคำขอถูกยกเลิก
+    const g = await this.store.group(groupId);
+    if (g) {
+      await this.notifications.notify({
+        userId: g.user_id,
+        groupId,
+        type: 'JOIN_CANCELLED',
+        text: msg.joinCancelled({ name: me.displayName, group: g.service_name, gid: groupId }),
+      });
+    }
     return true;
   }
 
@@ -87,16 +111,35 @@ export class MembersService {
       userId: g.user_id,
       groupId,
       type: 'LEAVE_REQUEST',
-      text: `${me.displayName} แจ้งประสงค์ออกจากกลุ่ม "${g.service_name}"`,
+      text: msg.leaveRequest({
+        name: me.displayName,
+        group: g.service_name,
+        effective: plan.effective,
+        waived: plan.waived,
+        gid: groupId,
+      }),
     });
     return plan;
+  }
+
+  /** POST /groups/:id/renew — [Y1] รายปี: ยืนยันอยู่ต่อรอบต่ออายุถัดไป (เฉพาะในช่วงยืนยัน) */
+  async confirmRenew(me: PrismaUser, groupId: string): Promise<boolean> {
+    const g = await this.store.group(groupId);
+    const m = await this.store.currentMember(groupId, me.id);
+    if (!g || !m) return false;
+    const rn = renewNeeded(g, m, todayTH());
+    if (!rn || rn.phase !== 'open') return false;
+    m._renew_confirmed = rn.renewal;
+    await this.store.saveMember(m);
+    return true;
   }
 
   /** DELETE /groups/:id/leave — ยกเลิกการแจ้งออก ภายใน 7 วันนับจากวันแจ้ง */
   async cancelLeave(me: PrismaUser, groupId: string): Promise<CancelLeaveResult> {
     const m = await this.store.currentMember(groupId, me.id);
     if (!m || !m.leaving) return 'not_leaving';
-    if (m._leave_at && diffDays(m._leave_at, todayTH()) > LEAVE_CANCEL_WINDOW_DAYS) return 'expired';
+    const g0 = await this.store.group(groupId);
+    if (!g0 || !leaveCancellable(g0, m, todayTH())) return 'expired';
     const waived = (m._waived_cycles ?? []).slice(-1)[0];
     m.leaving = false;
     delete m._leave_effective;
@@ -110,7 +153,7 @@ export class MembersService {
         userId: g.user_id,
         groupId,
         type: 'LEAVE_CANCELLED',
-        text: `${me.displayName} ยกเลิกการแจ้งออกจากกลุ่ม "${g.service_name}"`,
+        text: msg.leaveCancelled({ name: me.displayName, group: g.service_name, gid: groupId }),
       });
     }
     return 'ok';
@@ -123,13 +166,19 @@ export class MembersService {
     if (g.user_id !== me.id) throw new ForbiddenException();
     const m = await this.store.currentMember(groupId, userId);
     if (!m || m.role !== 'Member') throw new NotFoundException();
-    m._reminded_at = new Date().toISOString();
+    m._reminded_at = nowStamp();
     await this.store.saveMember(m);
+    const bill = memberBillStatus(g, m, await this.store.payments(groupId, userId), todayTH());
     await this.notifications.notify({
       userId,
       groupId,
       type: 'HOST_REMIND',
-      text: `โฮสต์เตือนให้ชำระค่ากลุ่ม "${g.service_name}" — เปิดแอปเพื่อส่งสลิป`,
+      text: msg.hostRemind({
+        group: g.service_name,
+        amount: bill.amount,
+        due: bill.dueDate,
+        gid: groupId,
+      }),
     });
     return true;
   }

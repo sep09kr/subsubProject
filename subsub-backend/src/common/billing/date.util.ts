@@ -3,6 +3,8 @@
    Pure — ไม่ขึ้นกับ timezone ของเครื่อง (คำนวณด้วย Date.UTC)
    ===================================================================== */
 
+import { env } from '../env';
+
 export type ISODate = string; // 'YYYY-MM-DD' ตามปฏิทินไทย
 
 export const TZ = 'Asia/Bangkok';
@@ -31,11 +33,31 @@ export function toISODateTH(d: Date): ISODate {
   return ymd(y, m, day);
 }
 
+/* ---------- [T1] นาฬิกาเดโม (DEMO_MODE / DEMO_NOW ใน .env) ----------
+   ทุกที่ที่ต้องรู้ "ตอนนี้/วันนี้" ให้เรียก nowDate() / todayTH() / nowStamp() เท่านั้น */
+let offsetMs: number | null = null;
+
+/** จำนวน ms ที่เลื่อนจากเวลาจริง (คำนวณครั้งแรกที่เรียก แล้วคงที่จนรีสตาร์ต server) */
+export function clockOffsetMs(): number {
+  if (offsetMs !== null) return offsetMs;
+  offsetMs = 0;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(env.demoNow);
+  if (env.demoMode && m) {
+    // DEMO_NOW เป็นเวลาไทย (UTC+7)
+    const demo = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0) - 7, +(m[5] ?? 0));
+    offsetMs = demo - Date.now();
+  }
+  return offsetMs;
+}
+
+/** เวลาปัจจุบันของระบบ (รวมการเลื่อนวันทดสอบ) */
+export const nowDate = (): Date => new Date(Date.now() + clockOffsetMs());
+
 /** วันนี้ตามเวลาไทย */
-export const todayTH = (): ISODate => toISODateTH(new Date());
+export const todayTH = (): ISODate => toISODateTH(nowDate());
 
 /** เวลาปัจจุบันเป็น ISO timestamp */
-export const nowStamp = (): string => new Date().toISOString();
+export const nowStamp = (): string => nowDate().toISOString();
 
 /** แยก 'YYYY-MM-DD' (หรือ timestamp เต็ม) เป็นตัวเลข (m = 1–12) */
 export function parts(iso: string): { y: number; m: number; d: number } {

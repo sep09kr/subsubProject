@@ -1,10 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { BillingController, DashboardController } from './billing.controller';
+import { BillingController, ClockController, DashboardController } from './billing.controller';
 import { BillingService } from './billing.service';
 
 @Global()
 @Module({
-  controllers: [DashboardController, BillingController],
+  controllers: [DashboardController, BillingController, ClockController],
   providers: [BillingService],
   exports: [BillingService],
 })

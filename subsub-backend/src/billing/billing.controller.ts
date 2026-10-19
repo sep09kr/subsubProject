@@ -4,6 +4,7 @@ import { env } from '../common/env';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { LineAuthGuard } from '../common/guards/line-auth.guard';
 import { BillingService } from './billing.service';
+import { clockOffsetMs, nowStamp, todayTH } from '../common/billing/date.util';
 
 @Controller('dashboard')
 @UseGuards(LineAuthGuard)
@@ -35,5 +36,14 @@ export class BillingController {
     if (!ok) throw new ForbiddenException('ต้องส่ง x-cron-secret ให้ตรงกับ CRON_SECRET');
     await this.billing.runNow();
     return { ok: true };
+  }
+}
+
+/** [T1] GET /api/clock — วันนี้ของระบบ (frontend ใช้ให้นาฬิกาตรงกับ backend ตอนเปิด DEMO_MODE) */
+@Controller('clock')
+export class ClockController {
+  @Get()
+  clock() {
+    return { today: todayTH(), now: nowStamp(), offsetMs: clockOffsetMs() };
   }
 }

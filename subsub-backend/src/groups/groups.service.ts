@@ -7,6 +7,7 @@ import type { User as PrismaUser } from '@prisma/client';
 import { BillingService } from '../billing/billing.service';
 import { StoreService } from '../data/store.service';
 import { SlipStorageService, type UploadedSlip } from '../data/slip-storage.service';
+import * as msg from '../notifications/messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ensureCycleId } from '../common/billing/cycle.util';
@@ -24,11 +25,12 @@ import {
   planLeave,
   priceInfo,
   rescheduleCycles,
+  sharesAt,
   upcomingDue,
   type MemberQuote,
 } from '../common/billing/billing.engine';
 import { todayTH } from '../common/billing/date.util';
-import { satangToDecimal, toSatang } from '../common/billing/money';
+import { fromSatang, satangToDecimal, toSatang } from '../common/billing/money';
 import type {
   BillingInfo,
   CreateGroupInput,
@@ -184,6 +186,8 @@ export class GroupsService {
     const newPrice = toSatang(payload.total_price);
     const priceChanged = oldPrice !== newPrice;
     const slotsChanged = oldSlots !== payload.max_slots;
+    const shareBefore = sharesAt(g, today).member; // ไว้แจ้งสมาชิก (ข้อ A)
+    let priceFrom: string | null = null;
 
     g.service_name = payload.service_name.trim();
     g.total_price = satangToDecimal(newPrice);
@@ -200,6 +204,7 @@ export class GroupsService {
         hist.push({ from: '1970-01-01', price: satangToDecimal(oldPrice), max_slots: oldSlots });
       }
       const from = nextCycleStart(g, today);
+      priceFrom = from;
       const entry = { from, price: satangToDecimal(newPrice), max_slots: payload.max_slots };
       const i = hist.findIndex((h) => h.from === from);
       if (i >= 0) hist[i] = entry;
@@ -239,6 +244,21 @@ export class GroupsService {
     }
 
     await this.store.saveGroup(g);
+
+    // A) แจ้งสมาชิกเมื่อค่าบริการต่อคน/วันตัดรอบเปลี่ยน
+    const shareAfter = priceFrom ? sharesAt(g, priceFrom).member : shareBefore;
+    const price =
+      priceFrom && shareAfter !== shareBefore
+        ? { before: fromSatang(shareBefore), after: fromSatang(shareAfter), from: priceFrom }
+        : null;
+    const schedule = dayChanged ? { day: payload.billing_day, from: g.billing_date } : null;
+    if (price || schedule) {
+      const text = msg.groupUpdated({ group: g.service_name, price, schedule, gid: g.group_id });
+      for (const m of members) {
+        if (m.left_date || m.role !== 'Member' || m.status !== 'Active') continue;
+        await this.notifications.notify({ userId: m.user_id, groupId: g.group_id, type: 'GROUP_UPDATED', text });
+      }
+    }
     return g;
   }
 
@@ -268,7 +288,7 @@ export class GroupsService {
           userId: m.user_id,
           groupId: id,
           type: 'GROUP_CLOSED',
-          text: `กลุ่ม "${g.service_name}" ถูกปิดโดยโฮสต์`,
+          text: msg.groupClosed({ group: g.service_name }),
         });
       }
     }
@@ -350,7 +370,7 @@ export class GroupsService {
       userId: g.user_id,
       groupId: id,
       type: 'JOIN_REQUEST',
-      text: `${me.displayName} ขอเข้ากลุ่ม "${g.service_name}" — เปิดแอปเพื่อตรวจสลิป`,
+      text: msg.joinRequest({ name: me.displayName, group: g.service_name, amount: q.totalDue, gid: id }),
     });
     return 'ok';
   }

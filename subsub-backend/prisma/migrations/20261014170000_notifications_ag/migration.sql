@@ -1,0 +1,7 @@
+-- AlterEnum
+ALTER TYPE "NotificationType" ADD VALUE 'GROUP_UPDATED';
+ALTER TYPE "NotificationType" ADD VALUE 'SLIP_PENDING';
+ALTER TYPE "NotificationType" ADD VALUE 'HOST_DUE_SUMMARY';
+ALTER TYPE "NotificationType" ADD VALUE 'JOIN_CANCELLED';
+ALTER TYPE "NotificationType" ADD VALUE 'BILL_DUE_7D';
+ALTER TYPE "NotificationType" ADD VALUE 'GROUP_FULL';

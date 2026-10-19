@@ -6,13 +6,15 @@ import { Injectable } from '@nestjs/common';
 import { StoreService } from '../data/store.service';
 import {
   billingDayOf,
+  currentCycleStart,
   firstBillingDate,
   firstYearlyDate,
   isYearly,
   normalizeCycle,
   rescheduleCycles,
+  soloPayStatus,
 } from '../common/billing/billing.engine';
-import { todayTH } from '../common/billing/date.util';
+import { addDays, todayTH } from '../common/billing/date.util';
 import { satangToDecimal, toSatang } from '../common/billing/money';
 import type { ISODate, Subscription, SubscriptionInput } from '../common/billing/types';
 
@@ -80,5 +82,30 @@ export class SubscriptionsService {
     s.end_date = todayTH();
     await this.store.saveSubscription(s);
     return true;
+  }
+
+  /** [S1] กด "จ่ายเงินแล้ว" — ปิดยอดค้างทุกรอบถึงรอบปัจจุบัน (backend คำนวณรอบเอง) */
+  async markPaid(uid: string, id: string): Promise<Subscription | null> {
+    const s = (await this.list(uid)).find((x) => x.sub_id === id);
+    if (!s) return null;
+    const today = todayTH();
+    if (soloPayStatus(s, today).state === 'unpaid') {
+      s.paid_through = today;
+      await this.store.saveSubscription(s);
+    }
+    return s;
+  }
+
+  /** [S1] ยกเลิกการจ่ายรอบปัจจุบัน (กดผิด) — รอบก่อนหน้ายังถือว่าจ่ายแล้ว */
+  async unmarkPaid(uid: string, id: string): Promise<Subscription | null> {
+    const s = (await this.list(uid)).find((x) => x.sub_id === id);
+    if (!s) return null;
+    const today = todayTH();
+    const cur = currentCycleStart(s, today);
+    if (cur && soloPayStatus(s, today).state === 'paid') {
+      s.paid_through = addDays(cur, -1);
+      await this.store.saveSubscription(s);
+    }
+    return s;
   }
 }

@@ -55,6 +55,7 @@ export function createHttpSource(baseUrl: string): DataSource {
     cancelSlip:       (gid)       => req('DELETE', `/api/groups/${enc(gid)}/slips/waiting`).then(() => true),
     cancelJoin:       (gid)       => req('DELETE', `/api/groups/${enc(gid)}/join`).then(() => true),
     requestLeave:     (gid)       => req('POST', `/api/groups/${enc(gid)}/leave`),
+    confirmRenew:     (gid)       => req('POST', `/api/groups/${enc(gid)}/renew`).then(() => true).catch(() => false),
     cancelLeave:      (gid)       => req('DELETE', `/api/groups/${enc(gid)}/leave`),
 
     getMySubscriptions: ()        => req('GET', '/api/subscriptions'),
@@ -62,6 +63,8 @@ export function createHttpSource(baseUrl: string): DataSource {
     addSubscription:  (input)     => req('POST', '/api/subscriptions', { body: input }),
     updateSubscription: (id, input) => req('PATCH', `/api/subscriptions/${enc(id)}`, { body: input }),
     endSubscription:  (id)        => req('POST', `/api/subscriptions/${enc(id)}/end`).then(() => true),
+    markSubscriptionPaid:   (id)  => req('POST', `/api/subscriptions/${enc(id)}/paid`),
+    unmarkSubscriptionPaid: (id)  => req('POST', `/api/subscriptions/${enc(id)}/unpaid`),
 
     getDashboard:     (year)      => req('GET', `/api/dashboard${year ? `?year=${year}` : ''}`),
     getSpendingHistory: ()        => req('GET', '/api/dashboard/history'),

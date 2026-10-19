@@ -95,6 +95,7 @@ export interface Member {
   _reminded_at?: string;      // timestamp ที่ Host กดแจ้งเตือนล่าสุด [B5]
   _removed_reason?: LeftReason;
   left_date?: string | null;  // ISODate วันที่ออกจากกลุ่ม — null = ยังอยู่
+  _renew_confirmed?: string; // [Y1] รายปี: วันต่ออายุที่กดยืนยันอยู่ต่อแล้ว (ISODate)
 }
 
 /* ---------- ตาราง Payment ---------- */
@@ -199,6 +200,7 @@ export interface Subscription {
   _billing_day?: number;
   _cycle_history?: CycleSegment[]; // [C3] ตารางก่อนเปลี่ยนวันตัดรอบ (ไม่ทำให้ยอดย้อนหลังหาย)
   end_date?: string | null;
+  paid_through?: string | null; // [S1] รอบที่เริ่ม ≤ วันนี้ = จ่ายแล้ว
 }
 
 export interface SubscriptionInput {

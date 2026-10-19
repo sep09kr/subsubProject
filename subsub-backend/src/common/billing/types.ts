@@ -62,6 +62,7 @@ export interface Member {
   _reminded_at?: string;
   _removed_reason?: LeftReason;
   left_date?: string | null;
+  _renew_confirmed?: string; // [Y1] รายปี: วันต่ออายุที่กดยืนยันอยู่ต่อแล้ว (ISODate)
 }
 
 export interface Payment {
@@ -163,6 +164,7 @@ export interface Subscription {
   _billing_day?: number;
   _cycle_history?: CycleSegment[];
   end_date?: string | null;
+  paid_through?: string | null; // [S1] รอบที่เริ่ม ≤ วันนี้ = จ่ายแล้ว
 }
 
 export interface SubscriptionInput {
@@ -211,6 +213,12 @@ export interface MyMembershipView {
   reminder: string | null;
   latestSlip: string | null;
   canCancelLeave: boolean;
+  /** [Y1] รายปี: อยู่ในช่วงยืนยันต่ออายุและยังไม่ตอบ → แสดง pop-up อยู่ต่อ/แจ้งออก */
+  renew: { renewal: ISODate; close: ISODate; amount: number } | null;
+  /** [Y1] รายปี: ยืนยันอยู่ต่อรอบนี้แล้ว (วันต่ออายุ) */
+  renewConfirmed: ISODate | null;
+  /** [Y1] รายปี: ระบบแจ้งออกให้อัตโนมัติเพราะไม่ตอบในช่วงยืนยัน */
+  autoLeft: boolean;
 }
 
 export type ApproveResult = 'ok' | 'notfound' | 'not_waiting' | 'full' | 'forbidden';

@@ -40,6 +40,20 @@ export class SubscriptionsController {
     return this.subs.update(me.id, id, dto);
   }
 
+  @Post(':id/paid')
+  async paid(@CurrentUser() me: User, @Param('id') id: string) {
+    const s = await this.subs.markPaid(me.id, id);
+    if (!s) throw new NotFoundException();
+    return s;
+  }
+
+  @Post(':id/unpaid')
+  async unpaid(@CurrentUser() me: User, @Param('id') id: string) {
+    const s = await this.subs.unmarkPaid(me.id, id);
+    if (!s) throw new NotFoundException();
+    return s;
+  }
+
   @Post(':id/end')
   async end(@CurrentUser() me: User, @Param('id') id: string) {
     if (!(await this.subs.end(me.id, id))) throw new NotFoundException();

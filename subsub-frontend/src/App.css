@@ -925,3 +925,42 @@ body{
 .gd-s5 p{margin-top:12px}
 .gd-s6{min-height:431px;padding:20px 0 20px 35px;gap:1px}
 .gd-s6 p{flex:1}
+
+/* ---------- มือถือจริง (เปิดใน LINE/LIFF): เต็มจอ ไม่มีกรอบโทรศัพท์จำลอง ---------- */
+@media (max-width:500px){
+  body{padding:0;background:#fff;display:block}
+  #root{width:100%}
+  .phone{width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+}
+/* หน้า guide ยืดหดตามความกว้างจอ (ดีไซน์เดิมกว้าง 440px) */
+.gd-logo{width:min(300px,70%)}
+.gd-title{font-size:clamp(22px,7.5vw,32px);line-height:1.3;white-space:normal;text-align:center;padding:0 16px}
+.gd-sec p,.gd-sec h2{max-width:100%;overflow-wrap:anywhere}
+.gd-s1{padding-left:24px;padding-right:24px}
+.gd-s4,.gd-s5{padding-left:16px;padding-right:16px}
+.gd-s6{padding-right:16px}
+.gd-row{gap:14px}
+.gd-row img.gd-img{max-width:45%;height:auto!important}
+
+/* [S1] รายการเดี่ยว: ข้อความชวนกดจ่ายแล้ว + ยกเลิกการจ่าย · ปุ่มกลับหน้าคู่มือ */
+.gcard .solo-hint{margin-top:10px;padding-top:10px;border-top:1px dashed var(--green-line);font-size:12px;color:var(--ink-2)}
+.link-undo{display:block;margin:14px auto 0;border:0;background:none;cursor:pointer;font-family:inherit;font-size:13px;color:var(--ink-2);text-decoration:underline}
+.gd-back{position:absolute;left:12px;top:14px;z-index:1}
+
+/* [S2] แจ้งสมาชิก: โฮสต์แก้ราคา/วันตัดรอบ (มีผลรอบถัดไป) */
+.mchange{margin-top:16px;border-radius:14px;padding:12px 14px;background:#FBF3D6;color:#8A6D12;font-size:13px}
+.mchange-h{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:6px}
+.mchange-h svg{flex:none}
+.mchange p{margin:4px 0 0;line-height:1.5}
+.mchange .mchange-note{font-size:12px;opacity:.8}
+
+/* [Y1] รายปี: ยืนยันต่ออายุ */
+.mrenew{margin-top:16px;border-radius:14px;padding:14px;background:#FFF8E1;border:1.5px solid #F2D27A;color:#6B5310;font-size:13px}
+.mrenew-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:var(--ink);margin-bottom:6px}
+.mrenew-h svg{flex:none}
+.mrenew p{margin:4px 0 0;line-height:1.5}
+.mrenew .mrenew-note{font-size:12px;opacity:.85}
+.mrenew-actions{display:flex;gap:10px;margin-top:12px}
+.mrenew-actions .btn{flex:1;padding:11px 0;font-size:14px;border-radius:10px}
+.mowe.ok{background:#EAF6EB;border-color:#B7DDB9;color:#2E7D32}
+.modal .sub{white-space:pre-line}

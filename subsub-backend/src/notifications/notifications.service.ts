@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { NotificationType } from '@prisma/client';
 import { LineService } from '../line/line.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ISODate, isoToDate } from '../common/billing/date.util';
+import { ISODate, isoToDate, nowDate } from '../common/billing/date.util';
 
 @Injectable()
 export class NotificationsService {
@@ -28,6 +28,7 @@ export class NotificationsService {
           userId: params.userId,
           messageType: params.type,
           groupId: params.groupId ?? null,
+          subId: params.subId ?? null,
           refDate: isoToDate(params.refDate),
         },
       });
@@ -46,7 +47,7 @@ export class NotificationsService {
         messageType: params.type,
         refDate: params.refDate ? isoToDate(params.refDate) : null,
         status: sent ? 'SENT' : 'FAILED',
-        sentAt: new Date(),
+        sentAt: nowDate(),
       },
     });
   }

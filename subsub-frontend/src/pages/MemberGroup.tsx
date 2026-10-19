@@ -14,12 +14,12 @@
 import { Suspense, useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, type MyMembershipView } from '../api';
-import { priceInfo, dueText, isYearly } from '../shared/billing';
+import { priceInfo, dueText, isYearly, shareAt } from '../shared/billing';
 import { fmtDateTH, fmtDateTimeTH } from '../shared/date';
 import { Icon, MIcon, useToast, useGuard, NavBar, baht, th2, CategoryIcon } from '../ui';
 import { validateSlip, compressImage } from '../lib/slip';
 import { todayTH } from '../lib/clock';
-import { cycleUnit } from '../lib/display';
+import { cycleUnit, scheduleChangeText } from '../lib/display';
 import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
 import { BankInfoCard, SlipUploader, BottomSheet, ConfirmBody, ResultOverlay, KickCountdown } from './MemberUI';
@@ -59,6 +59,7 @@ export default function MemberGroup() {
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [leaveDone, setLeaveDone] = useState<string | null>(null);
   const [popupDismissed, setPopupDismissed] = useState<string | null>(null);   // gid ที่ปิด pop-up ค้างชำระแล้ว
+  const [renewDismissed, setRenewDismissed] = useState<string | null>(null);   // [Y1] gid ที่ปิด pop-up ต่ออายุแล้ว (ยังเห็นการ์ดในหน้า)
 
   /* โหลดทุกอย่างของหน้านี้ในคำขอเดียว (getMyMembership) — ไม่มีการเรียก DB ระหว่าง render อีก [1.4] */
   const load = useCallback(async (): Promise<{ gid: string; view: MyMembershipView | null }> => {
@@ -111,6 +112,10 @@ export default function MemberGroup() {
   const isLeaving = !!g.members.find(m => m.user_id === me.user_id)?.leaving;
   const canCancel = view!.canCancelLeave;
   const reminder = view!.reminder;
+  const renew = view!.renew;                 // [Y1]
+  const renewConfirmed = view!.renewConfirmed;
+  const autoLeft = view!.autoLeft;
+  const yearly = isYearly(g._billing_cycle);
   const latestSlip = view!.latestSlip;
   const unit = cycleUnit(g._billing_cycle);
   // [B2] เข้าหน้ากลุ่มขณะค้างชำระ → Pop-up เตือนให้จ่ายทันที (จนกว่าจะกดปิด)
@@ -126,6 +131,17 @@ export default function MemberGroup() {
   const info = priceInfo(g, today);
   const slots = Math.max(1, info.slotsNow);
   const share = info.share;
+
+  /* [S2] โฮสต์แก้กลุ่ม (มีผลรอบถัดไป) — แจ้งในหน้าจนกว่าจะมีผล */
+  const newSchedule = scheduleChangeText(g, today, d => fmtDateTH(d));
+  const changes: string[] = [];
+  if (info.upcoming) {
+    const nextShare = shareAt(g, info.upcoming.from);
+    changes.push(`ค่าบริการเปลี่ยนเป็น ${baht(info.upcoming.price)} บาท/${unit}`
+      + (info.upcoming.slots !== info.slotsNow ? ` (หาร ${info.upcoming.slots} คน)` : '')
+      + ` · ส่วนของคุณ ${baht(nextShare)} บาท · มีผลรอบ ${fmtDateTH(info.upcoming.from)}`);
+  }
+  if (newSchedule) changes.push(newSchedule);
 
   /* ---------- actions (กันกดซ้ำ + แสดง error ด้วย useGuard) ---------- */
   const submitSlip = () => guard(async () => {
@@ -155,6 +171,15 @@ export default function MemberGroup() {
     await reload();
     if (plan) setTimeout(() => setLeaveDone(plan.effective), 200);
   });
+  /* [Y1] รายปี: ยืนยันอยู่ต่อ */
+  const doRenew = () => guard(async () => {
+    const ok = await api.confirmRenew(gid);
+    setRenewDismissed(gid);
+    await reload();
+    show(ok ? 'ยืนยันอยู่ต่อเรียบร้อย — ชำระรอบใหม่ตามปกติเมื่อถึงวันต่ออายุ' : 'หมดช่วงยืนยันต่ออายุแล้ว');
+  });
+  const renewToLeave = () => { setRenewDismissed(gid); setLeaveConfirm(true); };
+
   const cancelLeave = () => guard(async () => {
     const r = await api.cancelLeave(gid);
     await reload();
@@ -284,6 +309,30 @@ export default function MemberGroup() {
           <>
             {dueCard}
 
+            {/* [Y1] รายปี: ช่วงยืนยันต่ออายุ */}
+            {renew && !isLeaving && (
+              <div className="mrenew">
+                <div className="mrenew-h">{Icon.cal}ต่ออายุรอบปีหน้าไหม?</div>
+                <p>รอบบิลรายปีจะต่ออายุวันที่ <b>{fmtDateTH(renew.renewal)}</b> · ยอด <b>{th2(renew.amount)} บาท</b></p>
+                <p className="mrenew-note">กรุณาตอบภายใน {fmtDateTH(renew.close)} — ถ้าไม่ตอบ ระบบจะแจ้งออกให้อัตโนมัติ</p>
+                <div className="mrenew-actions">
+                  <button className="btn primary" disabled={busy} onClick={doRenew}>อยู่ต่อ</button>
+                  <button className="btn ghost" disabled={busy} onClick={renewToLeave}>แจ้งออก</button>
+                </div>
+              </div>
+            )}
+            {renewConfirmed && !isLeaving && (
+              <div className="mowe ok">{MIcon.check}ยืนยันอยู่ต่อรอบ {fmtDateTH(renewConfirmed)} แล้ว</div>
+            )}
+
+            {changes.length > 0 && (
+              <div className="mchange">
+                <div className="mchange-h">{Icon.info}โฮสต์แก้ไขรายละเอียดกลุ่ม</div>
+                {changes.map(t => <p key={t}>{t}</p>)}
+                <p className="mchange-note">รอบปัจจุบันยังจ่ายยอดเดิมตามปกติ</p>
+              </div>
+            )}
+
             {reminder && payable && !waiting && (
               <div className="mowe">{Icon.bell}โฮสต์ส่งการแจ้งเตือนให้ชำระเมื่อ {fmtDateTimeTH(reminder)}</div>
             )}
@@ -329,7 +378,9 @@ export default function MemberGroup() {
                 <div className="mdue leave">
                   <div className="mdue-top">{Icon.cal}<span>คุณแจ้งประสงค์ออกจากกลุ่มแล้ว</span></div>
                   <span className="mdue-sub">
-                    {isYearly(g._billing_cycle)
+                    {autoLeft
+                      ? <>คุณไม่ได้ยืนยันต่ออายุในช่วงที่กำหนด ระบบจึงแจ้งออกให้อัตโนมัติ · ใช้งานได้ถึง {fmtDateTH(bill.leaveEffective)} · ถ้าอยากอยู่ต่อ ขอรหัสเชิญใหม่จากโฮสต์</>
+                      : yearly
                       ? <>ใช้งานได้จนครบปีที่ชำระแล้ว ({fmtDateTH(bill.leaveEffective)}) · ที่นั่งจะว่างในวันนั้น</>
                       : <>ใช้งานได้ถึงบิลรอบหน้า ({fmtDateTH(bill.leaveEffective)}) · ไม่ต้องชำระรอบสุดท้าย
                         เพราะใช้เงินประกันที่วางไว้ตอนแรกเข้าแทน · ที่นั่งจะว่างในวันนั้น</>}
@@ -337,8 +388,10 @@ export default function MemberGroup() {
                 </div>
                 {canCancel ? (
                   <button className="mcancel" onClick={cancelLeave} disabled={busy}>{Icon.back}ยกเลิกการแจ้งออก — อยู่กลุ่มต่อ</button>
-                ) : (
-                  <p className="mdue-sub" style={{ textAlign: 'center', marginTop: 8 }}>เลยกำหนด 7 วันหลังแจ้งออกแล้ว — ยกเลิกไม่ได้</p>
+                ) : !autoLeft && (
+                  <p className="mdue-sub" style={{ textAlign: 'center', marginTop: 8 }}>
+                    {yearly ? 'เลยช่วงที่ยกเลิกการแจ้งออกได้แล้ว' : 'เลยกำหนด 7 วันหลังแจ้งออกแล้ว — ยกเลิกไม่ได้'}
+                  </p>
                 )}
               </>
             ) : (
@@ -400,7 +453,9 @@ export default function MemberGroup() {
         <ConfirmBody
           tone="danger"
           title="ยืนยันการแจ้งออกจากกลุ่ม?"
-          message="คุณยังต้องชำระรอบบิลปัจจุบันตามปกติ จากนั้นใช้งานต่อได้ถึงบิลรอบหน้าโดยไม่ต้องจ่ายเพิ่ม (ใช้เงินประกันแทน) แล้วระบบจะนำคุณออกและปล่อยที่นั่งให้อัตโนมัติ — เปลี่ยนใจยกเลิกได้ภายใน 7 วันหลังแจ้ง"
+          message={yearly
+            ? 'คุณใช้งานได้จนครบปีที่ชำระแล้ว และจะไม่ถูกเรียกเก็บรอบปีถัดไป แล้วระบบจะนำคุณออกและปล่อยที่นั่งให้อัตโนมัติในวันต่ออายุ — เปลี่ยนใจยกเลิกได้ภายใน 7 วันหลังแจ้ง (ก่อนปิดช่วงยืนยันต่ออายุ)'
+            : 'คุณยังต้องชำระรอบบิลปัจจุบันตามปกติ จากนั้นใช้งานต่อได้ถึงบิลรอบหน้าโดยไม่ต้องจ่ายเพิ่ม (ใช้เงินประกันแทน) แล้วระบบจะนำคุณออกและปล่อยที่นั่งให้อัตโนมัติ — เปลี่ยนใจยกเลิกได้ภายใน 7 วันหลังแจ้ง'}
           confirmLabel="แจ้งออกจากกลุ่ม"
           onConfirm={doLeave}
           onCancel={() => setLeaveConfirm(false)}
@@ -411,10 +466,29 @@ export default function MemberGroup() {
         open={!!leaveDone}
         variant="success"
         title="แจ้งประสงค์ออกจากกลุ่มแล้ว"
-        message={`ระบบแจ้งโฮสต์เรียบร้อยแล้ว คุณใช้งานได้ถึง ${fmtDateTH(leaveDone)} (บิลรอบหน้า) โดยรอบสุดท้ายใช้เงินประกันแทน`}
+        message={yearly
+          ? `ระบบแจ้งโฮสต์เรียบร้อยแล้ว คุณใช้งานได้ถึง ${fmtDateTH(leaveDone)} (วันต่ออายุ) และจะไม่ถูกเรียกเก็บรอบปีถัดไป`
+          : `ระบบแจ้งโฮสต์เรียบร้อยแล้ว คุณใช้งานได้ถึง ${fmtDateTH(leaveDone)} (บิลรอบหน้า) โดยรอบสุดท้ายใช้เงินประกันแทน`}
         action={{ label: 'รับทราบ', onClick: () => setLeaveDone(null) }}
         onClose={() => setLeaveDone(null)}
       />
+
+      {/* ===== [Y1] Pop-up ต่ออายุรายปี: แสดงทุกครั้งที่เปิดหน้าจนกว่าจะตอบ ===== */}
+      {renew && !isLeaving && renewDismissed !== gid && !overduePopup && (
+        <div className="veil" onClick={e => { if (e.target === e.currentTarget) setRenewDismissed(gid); }}>
+          <div className="modal" style={{ textAlign: 'center' }}>
+            <h3>ต่ออายุรอบปีหน้าไหม?</h3>
+            <p className="sub">
+              กลุ่ม {g.service_name} จะต่ออายุวันที่ {fmtDateTH(renew.renewal)} · ยอด {th2(renew.amount)} บาท
+              {'\n'}ตอบภายใน {fmtDateTH(renew.close)} — ถ้าไม่ตอบ ระบบจะแจ้งออกให้อัตโนมัติ
+            </p>
+            <div className="modal-actions">
+              <button className="btn primary" disabled={busy} onClick={doRenew}>อยู่ต่อ</button>
+              <button className="btn ghost" disabled={busy} onClick={renewToLeave}>แจ้งออก</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ===== [B2] Pop-up ค้างชำระ: แสดงทันทีที่เปิดหน้า ===== */}
       <ResultOverlay

@@ -7,9 +7,10 @@ import type { User as PrismaUser } from '@prisma/client';
 import { BillingService } from '../billing/billing.service';
 import { StoreService } from '../data/store.service';
 import { SlipStorageService, type UploadedSlip } from '../data/slip-storage.service';
+import * as msg from '../notifications/messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { memberBillStatus, memberQuote } from '../common/billing/billing.engine';
-import { todayTH } from '../common/billing/date.util';
+import { nowStamp, todayTH } from '../common/billing/date.util';
 import type { ApproveResult, RejectResult, SubmitSlipResult } from '../common/billing/types';
 
 @Injectable()
@@ -47,7 +48,12 @@ export class PaymentsService {
       userId: g.user_id,
       groupId,
       type: 'SLIP_SUBMITTED',
-      text: `${me.displayName} ส่งสลิปกลุ่ม "${g.service_name}" รอตรวจสอบ`,
+      text: msg.slipSubmitted({
+        name: me.displayName,
+        group: g.service_name,
+        amount: bill.amount,
+        gid: groupId,
+      }),
     });
     return 'ok';
   }
@@ -71,11 +77,13 @@ export class PaymentsService {
     const m = members.find((x) => x.user_id === p.user_id && !x.left_date);
     if (!m) return 'notfound';
     const joined = m.status === 'Pending';
+    let full = false;
     if (joined) {
       const active = members.filter((x) => !x.left_date && x.status === 'Active').length;
       if (active >= g.max_slots) return 'full';
+      full = active + 1 >= g.max_slots;
       m.status = 'Active';
-      m.approved_at = new Date().toISOString(); // [C2] เส้นตายรอบที่ค้างนับจากวันนี้ถ้าอนุมัติช้า
+      m.approved_at = nowStamp(); // [C2] เส้นตายรอบที่ค้างนับจากวันนี้ถ้าอนุมัติช้า
       const dep = memberQuote(g, m.joined_date).deposit;
       m.deposit_amount = dep > 0 ? dep.toFixed(2) : null;
       m.deposit_status = dep > 0 ? 'HELD' : null;
@@ -87,9 +95,18 @@ export class PaymentsService {
       groupId: g.group_id,
       type: joined ? 'JOIN_APPROVED' : 'SLIP_VERIFIED',
       text: joined
-        ? `เข้ากลุ่ม "${g.service_name}" สำเร็จ`
-        : `โฮสต์ยืนยันยอดกลุ่ม "${g.service_name}" แล้ว`,
+        ? msg.joinApproved({ group: g.service_name, gid: g.group_id })
+        : msg.slipVerified({ group: g.service_name }),
     });
+    // G) อนุมัติคนสุดท้ายแล้วกลุ่มเต็ม → แจ้งโฮสต์
+    if (full) {
+      await this.notifications.notify({
+        userId: g.user_id,
+        groupId: g.group_id,
+        type: 'GROUP_FULL',
+        text: msg.groupFull({ group: g.service_name, slots: g.max_slots, gid: g.group_id }),
+      });
+    }
     return 'ok';
   }
 
@@ -105,7 +122,7 @@ export class PaymentsService {
       userId: p.user_id,
       groupId: g.group_id,
       type: p._kind === 'join' ? 'JOIN_REJECTED' : 'SLIP_REJECTED',
-      text: `สลิปกลุ่ม "${g.service_name}" ถูกปฏิเสธ (${reason}) — ส่งใหม่ได้ในแอป`,
+      text: msg.slipRejected({ group: g.service_name, reason, gid: g.group_id }),
     });
     return 'ok';
   }

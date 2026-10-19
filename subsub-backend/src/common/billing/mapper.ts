@@ -97,6 +97,7 @@ export function toEngineMember(m: {
   removedReason?: string | null;
   remindedAt?: Date | null;
   leftDate?: Date | null;
+  renewConfirmedFor?: Date | null;
 }): Member {
   return {
     member_id: m.id,
@@ -115,6 +116,7 @@ export function toEngineMember(m: {
     _reminded_at: m.remindedAt ? m.remindedAt.toISOString() : undefined,
     _removed_reason: (m.removedReason as Member['_removed_reason']) ?? undefined,
     left_date: m.leftDate ? iso(m.leftDate) : null,
+    _renew_confirmed: m.renewConfirmedFor ? iso(m.renewConfirmedFor) : undefined,
   };
 }
 
@@ -159,6 +161,7 @@ export function toApiSubscription(s: {
   category: string;
   endDate: Date | null;
   cycleHistory: unknown;
+  paidThrough: Date | null;
 }): Subscription {
   return {
     sub_id: s.id,
@@ -171,5 +174,6 @@ export function toApiSubscription(s: {
     _billing_day: s.billingDay,
     _cycle_history: Array.isArray(s.cycleHistory) ? (s.cycleHistory as CycleSegment[]) : [],
     end_date: s.endDate ? iso(s.endDate) : null,
+    paid_through: s.paidThrough ? iso(s.paidThrough) : null,
   };
 }

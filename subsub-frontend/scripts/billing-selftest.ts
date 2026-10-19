@@ -2,8 +2,9 @@
    ทดสอบ B2/B3/B6/B7/B9/B12 + C1/C2/C3 + เงินสตางค์ แบบไม่ต้องเปิดเบราว์เซอร์ */
 /* eslint-disable @typescript-eslint/no-explicit-any -- fixture แบบย่อเพื่อความกระชับของเทสต์ */
 import { firstBillingDate, cycleStart, cycleIndexAt, nextCycleStart, memberBillStatus, planLeave, memberQuote, pricingAt, upcomingDue,
-  rescheduleCycles, cycleAmount, cycleInfo, memberCharges, subscriptionCharges, bucketByMonth, cycleStartsBetween, sharesAt } from '../src/shared/billing.ts';
-import { toISODateTH, addMonthsKeepDay, monthIndex } from '../src/shared/date.ts';
+  rescheduleCycles, cycleAmount, cycleInfo, memberCharges, subscriptionCharges, bucketByMonth, cycleStartsBetween, sharesAt,
+  soloPayStatus, renewalWindow, renewNeeded, leaveCancellable, shareAt, currentCycleStart } from '../src/shared/billing.ts';
+import { toISODateTH, addMonthsKeepDay, monthIndex, addDays } from '../src/shared/date.ts';
 import { toSatang, splitShare, satangToDecimal } from '../src/shared/money.ts';
 const eq=(a:any,b:any,msg:string)=>{ const ok=JSON.stringify(a)===JSON.stringify(b); console.log((ok?'PASS':'FAIL')+' '+msg+(ok?'':`  got=${JSON.stringify(a)} want=${JSON.stringify(b)}`)); if(!ok) process.exitCode=1; };
 // B6
@@ -121,7 +122,72 @@ eq(satangToDecimal(41900),'419.00','money: satang -> DECIMAL string');
  const ch=memberCharges(gy,host,'2027-01-01','2028-12-31');
  eq(ch,[{date:'2027-03-15',amount:300},{date:'2028-03-15',amount:300}],'C1 yearly group: host charged once a year (300), not 12x');
  const by=bucketByMonth(ch); eq([by.get(monthIndex('2027-03-01')),by.get(monthIndex('2027-04-01'))],[300,undefined],'C1 only March has the yearly bill');
- const sub:any={billing_date:'2027-05-10',_billing_day:10,_billing_cycle:'yearly',price:'999',end_date:null};
+ const sub:any={billing_date:'2027-05-10',_billing_day:10,_billing_cycle:'yearly',price:'999',end_date:null,paid_through:'2027-05-10'};
  eq(subscriptionCharges(sub,'2027-01-01','2027-12-31'),[{date:'2027-05-10',amount:999}],'C1 yearly subscription once per year');
  const pend:any={...host,role:'Member',status:'Pending'};
  eq(memberCharges(gy,pend,'2027-01-01','2028-12-31'),[],'H3 pending member has no charges');}
+
+// ===== [S1] รายการเดี่ยว: ยังไม่จ่าย / ค้างชำระ วันที่ n / จ่ายแล้ว =====
+{const sb:any={billing_date:'2027-01-15',_billing_day:15,_billing_cycle:'monthly',price:'149',end_date:null,paid_through:null};
+ const ps=(t:string,pt:string|null=null)=>soloPayStatus({...sb,paid_through:pt},t);
+ eq(ps('2027-01-10'),{state:'none',due:'2027-01-15'},'S1 before first cycle -> no badge');
+ eq(ps('2027-01-15'),{state:'unpaid',since:'2027-01-15',days:0,rounds:1},'S1 due day -> ยังไม่จ่าย (days 0)');
+ eq(ps('2027-01-16'),{state:'unpaid',since:'2027-01-15',days:1,rounds:1},'S1 D+1 -> ค้างชำระ วันที่ 1');
+ eq(ps('2027-01-17'),{state:'unpaid',since:'2027-01-15',days:2,rounds:1},'S1 D+2 -> ค้างชำระ วันที่ 2');
+ eq(ps('2027-02-16'),{state:'unpaid',since:'2027-01-15',days:32,rounds:2},'S1 new cycle unpaid -> count continues (32) + 2 rounds');
+ eq(ps('2027-02-20','2027-02-16'),{state:'paid',due:'2027-03-15'},'S1 paid once clears all rounds -> จ่ายแล้ว, next due Mar 15');
+ eq(ps('2027-03-14','2027-02-16'),{state:'paid',due:'2027-03-15'},'S1 paid badge stays until next cycle');
+ eq(ps('2027-03-15','2027-02-16'),{state:'unpaid',since:'2027-03-15',days:0,rounds:1},'S1 next cycle -> ยังไม่จ่าย again');
+ eq(ps('2027-02-20',addDays(currentCycleStart(sb,'2027-02-20')!,-1)),{state:'unpaid',since:'2027-02-15',days:5,rounds:1},'S1 undo (paid_through = cur-1) -> only current cycle unpaid');
+ eq(ps('2027-02-20','2027-02-20'),{state:'paid',due:'2027-03-15'},'S1 migration (paid_through = today) -> existing items paid');
+ const sy:any={billing_date:'2027-05-10',_billing_day:10,_billing_cycle:'yearly',price:'999',end_date:null};
+ eq(soloPayStatus({...sy,paid_through:null},'2028-05-12'),{state:'unpaid',since:'2027-05-10',days:368,rounds:2},'S1 yearly unpaid 2 years');
+ eq(subscriptionCharges({...sb,paid_through:'2027-02-16'},'2027-01-01','2027-12-31').map(c=>c.date),['2027-01-15','2027-02-15'],'S1 dashboard counts only paid cycles');
+ eq(subscriptionCharges({...sb,paid_through:null},'2027-01-01','2027-12-31'),[],'S1 dashboard: never paid -> nothing');
+ eq(subscriptionCharges({...sb,paid_through:'2027-12-31',end_date:'2027-03-01'},'2027-01-01','2027-12-31').map(c=>c.date),['2027-01-15','2027-02-15'],'S1 ended item stops at end_date');}
+
+// ===== [S3] Dashboard นับถึงวันนี้ (ตัวอย่างจริง: 3,000/3 ตัดรอบ 25 · เข้ากลุ่ม 15 ต.ค.) =====
+{const gh:any={group_id:'h',billing_date:'2026-09-25',_billing_day:25,_billing_cycle:'monthly',total_price:'3000',max_slots:3};
+ const q2=memberQuote(gh,'2026-10-15');
+ eq([q2.usedDays,q2.daysInCycle,q2.firstAmount,q2.deposit,q2.totalDue],[10,30,333.33,1000,1333.33],'S3 join 15 Oct: 333.33 + deposit 1000 = 1333.33');
+ const mh:any={member_id:'x',group_id:'h',user_id:'u',joined_date:'2026-10-15',role:'Member',status:'Active'};
+ eq(memberCharges(gh,mh,'2026-10-01','2026-10-31',333.33),[{date:'2026-10-15',amount:333.33},{date:'2026-10-25',amount:1000}],'S3 whole month (old) = 1333.33 incl. future 25 Oct');
+ eq(memberCharges(gh,mh,'2026-10-01','2026-10-16',333.33),[{date:'2026-10-15',amount:333.33}],'S3 capped at today -> only join (25 Oct not yet)');}
+
+// ===== [Y1] รายปี: ยืนยันต่ออายุ 23–30 พ.ย. (รอบ 1 ม.ค.) · ไม่เก็บเงินประกัน =====
+{const gy:any={group_id:'y',billing_date:'2026-01-01',_billing_day:1,_billing_cycle:'yearly',total_price:'3000',max_slots:3};
+ const my:any={member_id:'a',group_id:'y',user_id:'u',joined_date:'2026-01-01',role:'Member',status:'Active'};
+ eq(renewalWindow(gy,'2026-11-22'),{renewal:'2027-01-01',open:'2026-11-23',close:'2026-11-30'},'Y1 window for 1 Jan = 23–30 Nov');
+ eq(renewalWindow({...gy,billing_date:'2026-03-15',_billing_day:15},'2026-12-01'),{renewal:'2027-03-15',open:'2027-02-04',close:'2027-02-11'},'Y1 other renewal date -> counted back 39/32 days');
+ eq(renewalWindow({...gy,_billing_cycle:'monthly'},'2026-11-25'),null,'Y1 monthly group -> no renewal window');
+ const ph=(t:string,mm:any=my)=>renewNeeded(gy,mm,t)?.phase ?? null;
+ eq([ph('2026-11-22'),ph('2026-11-23'),ph('2026-11-30'),ph('2026-12-01'),ph('2026-12-31')],[null,'open','open','closed','closed'],'Y1 popup 23–30 Nov, closed from 1 Dec');
+ eq(ph('2026-11-25',{...my,_renew_confirmed:'2027-01-01'}),null,'Y1 confirmed (อยู่ต่อ) -> no popup');
+ eq(ph('2026-12-01',{...my,_renew_confirmed:'2027-01-01'}),null,'Y1 confirmed -> not auto-left');
+ eq(ph('2026-11-25',{...my,_renew_confirmed:'2026-01-01'}),'open','Y1 last year confirmation does not count');
+ eq(ph('2026-11-25',{...my,leaving:true,_leave_effective:'2027-01-01'}),null,'Y1 already leaving -> no popup');
+ eq(ph('2026-11-25',{...my,joined_date:'2026-11-24'}),null,'Y1 joined during window -> no popup');
+ eq(ph('2026-12-15',{...my,joined_date:'2026-12-10'}),null,'Y1 joined after window -> not auto-left');
+ eq(ph('2026-11-25',{...my,role:'Host'}),null,'Y1 host -> no popup');
+ eq(ph('2026-11-25',{...my,status:'Pending'}),null,'Y1 pending -> no popup');
+ // case 1: แจ้งออกเดือน พ.ย. -> อยู่ถึง 1 ม.ค. 70
+ eq(planLeave(gy,my,[],'2026-11-10'),{waived:null,effective:'2027-01-01'},'Y1 case1 leave in Nov -> stay until 1 Jan, no deposit waive');
+ eq(planLeave(gy,my,[],'2026-11-25'),{waived:null,effective:'2027-01-01'},'Y1 case2 leave from popup -> 1 Jan');
+ eq(planLeave(gy,{...my,_renew_confirmed:'2027-01-01'},[],'2026-11-26'),{waived:null,effective:'2027-01-01'},'Y1 confirmed then leave inside window -> 1 Jan');
+ eq(planLeave(gy,{...my,_renew_confirmed:'2027-01-01'},[],'2026-12-05'),{waived:null,effective:'2028-01-01'},'Y1 confirmed then leave after window -> committed, leave next year');
+ // ยกเลิกการแจ้งออก
+ const lv=(at:string)=>({...my,leaving:true,_leave_at:at,_leave_effective:'2027-01-01'});
+ eq(leaveCancellable(gy,lv('2026-11-10'),'2026-11-17'),true,'Y1 cancel leave within 7 days');
+ eq(leaveCancellable(gy,lv('2026-11-10'),'2026-11-18'),false,'Y1 cancel leave after 7 days -> no');
+ eq(leaveCancellable(gy,lv('2026-11-28'),'2026-11-30'),true,'Y1 cancel leave on last window day');
+ eq(leaveCancellable(gy,lv('2026-11-28'),'2026-12-01'),false,'Y1 cancel after window closed -> no (within 7 days but locked)');
+ eq(leaveCancellable(gy,lv('2026-12-01'),'2026-12-01'),false,'Y1 auto-left (ไม่ตอบ) -> cannot cancel, must rejoin');
+ const gm:any={...gy,_billing_cycle:'monthly',billing_date:'2026-01-20',_billing_day:20};
+ eq(leaveCancellable(gm,{...lv('2026-11-10'),_leave_effective:'2027-01-20'},'2026-11-17'),true,'monthly cancel leave 7 days unchanged');
+ eq(leaveCancellable(gy,my,'2026-11-17'),false,'not leaving -> nothing to cancel');
+ // ไม่เก็บเงินประกัน + ยอดรอบต่ออายุ
+ eq([memberQuote(gy,'2026-06-01').deposit,memberQuote(gy,'2026-06-01').firstAmount===memberQuote(gy,'2026-06-01').totalDue],[0,true],'Y1 yearly join: no deposit');
+ eq(shareAt(gy,'2027-01-01'),1000,'Y1 renewal amount 3000/3 = 1000');
+ // แจ้งออกแล้ว: ไม่ถูกเรียกเก็บรอบปีถัดไป
+ const left:any={...my,leaving:true,_leave_effective:'2027-01-01',left_date:'2027-01-01'};
+ eq(memberCharges(gy,left,'2026-01-02','2027-12-31'),[],'Y1 left on 1 Jan -> no 2027 charge');}

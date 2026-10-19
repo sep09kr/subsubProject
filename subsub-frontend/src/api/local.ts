@@ -14,14 +14,14 @@ import type {
 } from '../shared/types';
 import { read, write, uuid, genInviteCode } from '../lib/store';
 import { todayTH, nowStamp } from '../lib/clock';
-import { addDays, diffDays, monthIndex, parts, makeDate, monthStartOf, monthEndOf } from '../shared/date';
+import { addDays, monthIndex, parts, makeDate, monthStartOf } from '../shared/date';
 import { toSatang, fromSatang, satangToDecimal } from '../shared/money';
 import { CATEGORY_LABEL } from '../lib/display';
 import {
   cycleMonths, isYearly, normalizeCycle, firstBillingDate, firstYearlyDate, currentCycleStart, nextCycleStart,
   upcomingDue, dueText, priceInfo, memberQuote, memberBillStatus, planLeave, normalizeFrom, billingDayOf,
-  rescheduleCycles, sharesAt, memberCharges, subscriptionCharges, bucketByMonth,
-  LEAVE_CANCEL_WINDOW_DAYS, type Charge,
+  rescheduleCycles, sharesAt, memberCharges, subscriptionCharges, bucketByMonth, soloPayStatus,
+  renewNeeded, leaveCancellable, shareAt, RENEW_CLOSE_BEFORE_DAYS, type Charge,
 } from '../shared/billing';
 import { session } from './session';
 import { ApiError } from './errors';
@@ -169,6 +169,12 @@ export function runDailyJobs(): void {
       release(m, m._leave_effective, 'left');
       changed = true;
       continue;
+    }
+    // [Y1] รายปี: ไม่ตอบในช่วงยืนยันต่ออายุ → แจ้งออกอัตโนมัติ ออกวันต่ออายุ
+    const rn = renewNeeded(g, m, today);
+    if (rn && rn.phase === 'closed') {
+      m.leaving = true; m._leave_at = today; m._leave_effective = rn.renewal;
+      changed = true;
     }
     const bill = memberBillStatus(g, m, userPayments(payments, g.group_id, m.user_id), today);
     if ((bill.phase === 'due' || bill.phase === 'overdue') && bill.kickDate && bill.kickDate <= today) {
@@ -602,13 +608,21 @@ export const localSource: DataSource = {
       if (last?.left_date) ended = { reason: last._removed_reason ?? 'left', date: last.left_date, depositForfeited: last.deposit_status === 'FORFEITED' };
     }
     const latest = payments[0];
+    // [Y1] รายปี: ยืนยันต่ออายุ
+    const rn = cur && g ? renewNeeded(g, cur, today) : null;
+    const yearly = !!g && isYearly(g._billing_cycle);
+    const nextRenewal = cur && g && yearly ? nextCycleStart(g, today) : null;
     return {
       group: cur && g ? groupDetail(groupId) : null,
       bill: cur && g ? memberBillStatus(g, cur, payments, today) : null,
       ended,
       reminder: cur?._reminded_at ?? null,
       latestSlip: latest && latest.slip_url ? latest.slip_url : null,
-      canCancelLeave: !!cur?.leaving && (!cur._leave_at || diffDays(cur._leave_at, today) <= LEAVE_CANCEL_WINDOW_DAYS),
+      canCancelLeave: !!cur && !!g && leaveCancellable(g, cur, today),
+      renew: rn && rn.phase === 'open' && g ? { renewal: rn.renewal, close: rn.close, amount: shareAt(g, rn.renewal) } : null,
+      renewConfirmed: nextRenewal && cur?._renew_confirmed === nextRenewal ? nextRenewal : null,
+      autoLeft: yearly && !!cur?.leaving && !!cur._leave_at && !!cur._leave_effective
+        && cur._leave_at > addDays(cur._leave_effective, -RENEW_CLOSE_BEFORE_DAYS),
     };
   },
 
@@ -640,12 +654,27 @@ export const localSource: DataSource = {
     return internal.requestLeave(groupId, me().user_id);
   },
 
+  /* [Y1] รายปี: ยืนยันอยู่ต่อรอบต่ออายุถัดไป (เฉพาะในช่วงยืนยัน) */
+  async confirmRenew(groupId: string): Promise<boolean> {
+    runDailyJobs();
+    const members = read<Member>('member');
+    const m = members.find(x => x.group_id === groupId && x.user_id === me().user_id && !x.left_date);
+    const g = openGroup(groupId);
+    if (!m || !g) return false;
+    const rn = renewNeeded(g, m, todayTH());
+    if (!rn || rn.phase !== 'open') return false;
+    m._renew_confirmed = rn.renewal;
+    write<Member>('member', members);
+    return true;
+  },
+
   /* ยกเลิกการแจ้งออก — ภายใน 7 วันนับจากวันแจ้ง (กลับเป็นสมาชิกปกติ จ่ายรอบบิลตามปกติ) */
   async cancelLeave(groupId: string): Promise<CancelLeaveResult> {
     const members = read<Member>('member');
     const m = members.find(x => x.group_id === groupId && x.user_id === me().user_id && !x.left_date);
     if (!m || !m.leaving) return 'not_leaving';
-    if (m._leave_at && diffDays(m._leave_at, todayTH()) > LEAVE_CANCEL_WINDOW_DAYS) return 'expired';
+    const g0 = openGroup(groupId);
+    if (!g0 || !leaveCancellable(g0, m, todayTH())) return 'expired';
     const waived = (m._waived_cycles ?? []).slice(-1)[0];
     m.leaving = false;
     delete m._leave_effective; delete m._leave_at;
@@ -698,6 +727,23 @@ export const localSource: DataSource = {
     write<Subscription>('subscription', subs);
     return true;
   },
+  async markSubscriptionPaid(subId: string): Promise<Subscription | null> {
+    const subs = read<Subscription>('subscription');
+    const s = subs.find(x => x.sub_id === subId && x.user_id === me().user_id && !x.end_date);
+    if (!s) return null;
+    const today = todayTH();
+    if (soloPayStatus(s, today).state === 'unpaid') { s.paid_through = today; write<Subscription>('subscription', subs); }
+    return s;
+  },
+  async unmarkSubscriptionPaid(subId: string): Promise<Subscription | null> {
+    const subs = read<Subscription>('subscription');
+    const s = subs.find(x => x.sub_id === subId && x.user_id === me().user_id && !x.end_date);
+    if (!s) return null;
+    const today = todayTH();
+    const cur = currentCycleStart(s, today);
+    if (cur && soloPayStatus(s, today).state === 'paid') { s.paid_through = addDays(cur, -1); write<Subscription>('subscription', subs); }
+    return s;
+  },
 
   /* ---------------- Dashboard [C1] ---------------- */
   async getDashboard(year?: number): Promise<DashboardData> {
@@ -707,7 +753,8 @@ export const localSource: DataSource = {
     const y = year ?? parts(today).y;
     const lastIdx = Math.min(y * 12 + 11, nowIdx);
     const from = monthStartOf(Math.min(nowIdx - 1, y * 12));
-    const to = monthEndOf(Math.max(nowIdx, lastIdx));
+    // [S3] นับเฉพาะยอดที่ถึงวันแล้ว (รอบที่ยังไม่ถึงไม่นับ กันผู้ใช้งง)
+    const to = today;
     const charges = myCharges(from, to);
 
     const month: Record<Category, number> = { Entertainment: 0, Music: 0, Productivity: 0, Other: 0 };
@@ -746,8 +793,9 @@ export const localSource: DataSource = {
 
   async getSpendingHistory(): Promise<{ month: string; total: number }[]> {
     runDailyJobs();
-    const nowIdx = monthIndex(todayTH());
-    const totals = bucketByMonth(myCharges(monthStartOf(nowIdx - 5), monthEndOf(nowIdx)).map(x => x.c));
+    const today = todayTH();
+    const nowIdx = monthIndex(today);
+    const totals = bucketByMonth(myCharges(monthStartOf(nowIdx - 5), today).map(x => x.c)); // [S3] ถึงวันนี้
     const out: { month: string; total: number }[] = [];
     for (let i = 5; i >= 0; i--) {
       const idx = nowIdx - i;

@@ -20,13 +20,13 @@ import DetailPage from './pages/DetailPage';
 import EditPage from './pages/EditPage';
 import DashboardPage from './pages/DashboardPage';
 import ServicesPage from './pages/ServicesPage';
-import HowToPage from './pages/HowToPage';
 import GuidePage from './pages/GuidePage';
 import SubDetailPage from './pages/SubDetailPage';
 import MemberJoin from './pages/MemberJoin';
 import MemberPay from './pages/MemberPay';
 import MemberGroup from './pages/MemberGroup';
-import { api, DEV_PROFILE, errorMessage } from './api';
+import { api, API_URL, DEV_PROFILE, errorMessage } from './api';
+import { syncServerClock } from './lib/clock';
 import { initLiff, LIFF_ID } from './lib/liff';
 import Fatal from './components/Fatal';
 
@@ -36,7 +36,7 @@ function makeRouter() {
   return createBrowserRouter([
     { path: '/', element: <Navigate to="/service" replace /> },
     { path: '/service', element: <ServicesPage /> },
-    { path: '/howto', element: <HowToPage /> },
+    { path: '/howto', element: <Navigate to="/guide" replace /> }, // หน้าเดิมถูกลบ → ใช้คู่มือแทน
     { path: '/guide', element: <GuidePage /> }, // เปิดจาก Rich Menu "วิธีการใช้งาน"
     { path: '/sub/:id', element: <SubDetailPage /> },
     { path: '/groups', element: <GroupsPage /> },
@@ -60,6 +60,7 @@ async function bootstrap() {
       root.render(<Fatal message="ยังไม่ได้ตั้งค่า LIFF (VITE_LIFF_ID) — กรุณาเปิดแอปผ่าน LINE" />);
       return;
     }
+    if (API_URL) await syncServerClock(API_URL);   // [T1] วันจำลองจาก backend (ถ้าตั้งไว้)
     await api.signIn(profile ?? DEV_PROFILE);
     root.render(
       <StrictMode>

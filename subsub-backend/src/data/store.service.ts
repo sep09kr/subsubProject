@@ -9,7 +9,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ensureCycleId } from '../common/billing/cycle.util';
-import { isoToDate, todayTH } from '../common/billing/date.util';
+import { isoToDate, nowDate, todayTH } from '../common/billing/date.util';
 import { memberBillStatus } from '../common/billing/billing.engine';
 import {
   toApiSubscription,
@@ -214,6 +214,7 @@ export class StoreService {
         leftDate: dateOrNull(m.left_date),
         removedReason: m._removed_reason ?? null,
         remindedAt: stampOrNull(m._reminded_at),
+        renewConfirmedFor: dateOrNull(m._renew_confirmed),
       },
     });
   }
@@ -259,6 +260,7 @@ export class StoreService {
         amount: p.amount,
         slipUrl: p.slip_url,
         status: p.status,
+        submittedAt: nowDate(), // [T1] ใช้นาฬิการะบบ (สลิปรอตรวจเกิน 24 ชม. นับถูกตอนทดสอบเลื่อนวัน)
       },
     });
   }
@@ -270,7 +272,7 @@ export class StoreService {
   ): Promise<void> {
     await this.prisma.payment.update({
       where: { id: paymentId },
-      data: { status, reviewedAt: new Date(), rejectReason: rejectReason ?? null },
+      data: { status, reviewedAt: nowDate(), rejectReason: rejectReason ?? null },
     });
   }
 
@@ -284,6 +286,12 @@ export class StoreService {
       where: { userId },
       orderBy: { createdAt: 'asc' },
     });
+    return rows.map(toApiSubscription);
+  }
+
+  /** รายการส่วนตัวที่ยังใช้งานอยู่ของทุกคน (ใช้ส่งแจ้งเตือนรายวัน) */
+  async activeSubscriptionsAll(): Promise<Subscription[]> {
+    const rows = await this.prisma.subscription.findMany({ where: { endDate: null } });
     return rows.map(toApiSubscription);
   }
 
@@ -314,6 +322,7 @@ export class StoreService {
         billingDay: s._billing_day ?? 1,
         category: s.category,
         endDate: dateOrNull(s.end_date),
+        paidThrough: dateOrNull(s.paid_through),
         cycleHistory: (s._cycle_history ?? []) as unknown as Prisma.InputJsonValue,
       },
     });

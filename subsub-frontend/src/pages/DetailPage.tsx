@@ -14,7 +14,7 @@ import { priceInfo } from '../shared/billing';
 import { fmtDateTH, fmtDateTimeTH } from '../shared/date';
 import { Icon, NavBar, useToast, useGuard, CategoryIcon, baht, baht2 } from '../ui';
 import { todayTH } from '../lib/clock';
-import { deriveStatus, cycleUnit } from '../lib/display';
+import { deriveStatus, cycleUnit, scheduleChangeText } from '../lib/display';
 import { useLoader } from '../lib/useLoader';
 import { DevPanels } from '../dev';
 
@@ -89,6 +89,7 @@ export default function DetailPage() {
   const today = todayTH();
   const freeSeats = g.max_slots - g.seatsUsed;
   const pInfo = priceInfo(g, today);
+  const newSchedule = scheduleChangeText(g, today, d => fmtDateTH(d));   // [S2]
   const overdueCount = g.members.filter(m => m.bill.phase === 'overdue').length;
 
   /* ---------- actions ---------- */
@@ -198,6 +199,9 @@ export default function DetailPage() {
               <div className="due-banner soon">
                 {Icon.info}<span>ราคาใหม่ {baht(pInfo.upcoming.price)} บาท{pInfo.upcoming.slots !== pInfo.slotsNow ? ` · สมาชิกสูงสุด ${pInfo.upcoming.slots} คน` : ''} มีผลตั้งแต่รอบบิล {fmtDateTH(pInfo.upcoming.from)}</span>
               </div>
+            )}
+            {newSchedule && (
+              <div className="due-banner soon">{Icon.info}<span>{newSchedule}</span></div>
             )}
           </div>
         </div>
