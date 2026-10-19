@@ -88,7 +88,7 @@ body{
 
 /* ---------- floating action button ---------- */
 .fab{position:absolute;right:22px;bottom:100px;z-index:15;display:flex;align-items:center;gap:8px;
-  padding:14px 26px;border:0;cursor:pointer;font-family:inherit;border-radius:10px;
+  padding:14px 26px;border:0;cursor:pointer;font-family:inherit;border-radius:30px;
   background:var(--grad);box-shadow:0 6px 14px rgba(0,0,0,.28);
   color:#F4F3F5;font-size:14px;font-weight:700;line-height:22px;white-space:nowrap}
 .fab svg{flex:none}
