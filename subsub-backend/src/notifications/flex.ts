@@ -18,7 +18,7 @@ const TONE_OF: Partial<Record<NotificationType, Tone>> = {
   BILL_DUE_3D: 'warn', BILL_DUE_TODAY: 'warn', BILL_DUE_7D: 'warn', HOST_REMIND: 'warn', SLIP_PENDING: 'warn',
   LEAVE_REQUEST: 'warn', SUB_OVERDUE_1D: 'warn', RENEW_OPEN: 'warn', RENEW_LAST_DAY: 'warn',
   BILL_OVERDUE: 'danger', REMOVED_OVERDUE: 'danger', SLIP_REJECTED: 'danger', JOIN_REJECTED: 'danger',
-  SUB_OVERDUE_7D: 'danger', GROUP_CLOSED: 'danger',
+  SUB_OVERDUE_7D: 'danger', SUB_OVERDUE_ROUND: 'danger', SUB_STILL_USING: 'warn', GROUP_CLOSED: 'danger',
 };
 const PALETTE: Record<Tone, { bg: string; fg: string; accent: string }> = {
   brand: { bg: '#00B85C', fg: '#FFFFFF', accent: '#00A352' },
@@ -57,7 +57,10 @@ const STATUS: Partial<Record<NotificationType, [Level, string]>> = {
   SUB_OVERDUE_7D: ['red', 'ค้างชำระ 7 วัน'], RENEW_OPEN: ['amber', 'ยืนยันต่ออายุ'],
   RENEW_LAST_DAY: ['red', 'วันสุดท้าย'], RENEW_SUMMARY: ['info', 'สรุปการต่ออายุ'],
 };
-const statusOf = (type: NotificationType, role: CardRole): [Level, string] | null =>
+/** [S2] จำนวนรอบที่ค้าง อ่านจากบรรทัด "ค้างชำระ: n รอบ" / "ค้างชำระมา n รอบ" */
+const roundsIn = (text: string): string => /ค้างชำระ(?::|มา) (\d+) รอบ/.exec(text)?.[1] ?? '';
+const statusOf = (type: NotificationType, role: CardRole, text = ''): [Level, string] | null =>
+  type === 'SUB_OVERDUE_ROUND' || type === 'SUB_STILL_USING' ? ['red', `ค้าง ${roundsIn(text)} รอบ`] :
   type === 'REMOVED_OVERDUE' && role === 'host' ? ['info', 'สมาชิกถูกนำออก'] : STATUS[type] ?? null;
 
 /** ลบอีโมจิออกจากหัวข้อ (รวมตัวต่อเนื่อง เช่น ⚠️ 👋🏻) */
@@ -74,9 +77,9 @@ const chip = (bg: string, parts: Record<string, unknown>[]) => ({
   paddingStart: '10px', paddingEnd: '12px', paddingTop: '3px', paddingBottom: '3px', flex: 0, contents: parts,
 });
 /** ชื่อกลุ่ม + เม็ดโรล + เม็ดสถานะ (ยาวเกินแถวเดียว → แยก 2 แถว เพราะ Flex ตัดบรรทัด box ให้ไม่ได้) */
-function contextBlock(type: NotificationType, ctx: CardContext): Record<string, unknown>[] {
+function contextBlock(type: NotificationType, ctx: CardContext, text = ''): Record<string, unknown>[] {
   const r = ROLE[ctx.role];
-  const st = statusOf(type, ctx.role);
+  const st = statusOf(type, ctx.role, text);
   const roleChip = chip(r.bg, [
     { type: 'text', text: r.label, size: 'xs', weight: 'bold', color: r.fg, flex: 0 },
     { type: 'text', text: r.sub, size: 'xs', color: r.fg, flex: 0 },
@@ -169,7 +172,7 @@ export function toFlexBubble(type: NotificationType, text: string, ctx?: CardCon
     type: 'bubble', size: 'mega', header,
     body: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px',
       contents: ctx
-        ? [...contextBlock(type, ctx), ...body.map((b, i) => (i === 0 ? { ...b, margin: 'lg' } : b))]
+        ? [...contextBlock(type, ctx, text), ...body.map((b, i) => (i === 0 ? { ...b, margin: 'lg' } : b))]
         : body.length ? body : [{ type: 'text', text: ' ', size: 'xs' }] },
   };
   if (buttons.length) {

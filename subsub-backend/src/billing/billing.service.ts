@@ -318,6 +318,9 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
     // SUB! ส่วนตัว (ข้อ 15–16 + E2 รายปี 7 วัน)
     for (const s of await this.store.activeSubscriptionsAll()) {
+      // [S2] ค้างอยู่ (เลยกำหนดแล้ว) → ไม่เตือนรอบใหม่ซ้ำ ใช้การ์ดค้าง n รอบแทน
+      const st = soloPayStatus(s, today);
+      if (st.state === 'unpaid' && st.days >= 1) continue;
       const due = upcomingDue(s, today);
       const yearly7 = due.days === 7 && isYearly(s._billing_cycle);
       if (due.days !== 3 && due.days !== 0 && !yearly7) continue;
@@ -392,14 +395,17 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // [S1] SUB! ส่วนตัว ค้างชำระ — ส่งครั้งเดียวต่อช่วงค้าง (ref_date = วันเริ่มค้าง) · กดจ่ายแล้วหยุดเอง
+    // [S1/S2] SUB! ส่วนตัว ค้างชำระ — กดจ่ายแล้วหยุดเอง · กระโดดวันส่งเฉพาะการ์ดของช่วงปัจจุบัน
+    //   รอบแรก: ค้าง 1 วัน (1D) → ครบ 7 วัน (7D)
+    //   ขึ้นรอบที่ 2, 3: ค้าง n รอบ (ROUND · ref = วันเริ่มรอบนั้น)
+    //   ขึ้นรอบที่ 4: ยังใช้อยู่ไหม (STILL_USING · ส่งครั้งเดียว) → จากนั้นไม่ส่งอีก
     for (const s of await this.store.activeSubscriptionsAll()) {
       const pay = soloPayStatus(s, today);
       if (pay.state !== 'unpaid' || pay.days < 1) continue;
-      if (pay.days < 7) {
+      const base = { userId: s.user_id, subId: s.sub_id };
+      if (pay.rounds === 1 && pay.days < 7) {
         await this.notifications.notify({
-          userId: s.user_id,
-          subId: s.sub_id,
+          ...base,
           refDate: pay.since,
           type: 'SUB_OVERDUE_1D',
           text: msg.subOverdue1d({ service: s.service_name, amount: Number(s.price), due: pay.since, sid: s.sub_id }),
@@ -407,21 +413,22 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
       // ยอดรวมรอบที่ค้าง (คิดสัดส่วนรอบเชื่อมด้วย engine เดียวกับ Dashboard)
-      const total = subscriptionCharges({ ...s, paid_through: today }, pay.since, today)
-        .reduce((sum, c) => sum + toSatang(c.amount), 0);
-      await this.notifications.notify({
-        userId: s.user_id,
-        subId: s.sub_id,
-        refDate: pay.since,
-        type: 'SUB_OVERDUE_7D',
-        text: msg.subOverdue7d({
-          service: s.service_name,
-          since: pay.since,
-          rounds: pay.rounds,
-          total: fromSatang(total),
-          sid: s.sub_id,
-        }),
-      });
+      const total = fromSatang(
+        subscriptionCharges({ ...s, paid_through: today }, pay.since, today).reduce((sum, c) => sum + toSatang(c.amount), 0),
+      );
+      const p = { service: s.service_name, since: pay.since, rounds: pay.rounds, total, sid: s.sub_id };
+      if (pay.rounds === 1) {
+        await this.notifications.notify({ ...base, refDate: pay.since, type: 'SUB_OVERDUE_7D', text: msg.subOverdue7d(p) });
+      } else if (pay.rounds <= 3) {
+        await this.notifications.notify({
+          ...base,
+          refDate: currentCycleStart(s, today) ?? today,
+          type: 'SUB_OVERDUE_ROUND',
+          text: msg.subOverdueRound(p),
+        });
+      } else {
+        await this.notifications.notify({ ...base, refDate: pay.since, type: 'SUB_STILL_USING', text: msg.subStillUsing(p) });
+      }
     }
   }
 
