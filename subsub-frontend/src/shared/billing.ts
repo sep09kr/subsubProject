@@ -20,7 +20,7 @@
      D+10       ถูกนำออกอัตโนมัติ (slot ว่าง, ยึดเงินประกัน)
      * ถ้าโฮสต์อนุมัติเข้ากลุ่ม "หลัง" วันเริ่มรอบ → D0 ของรอบนั้น = วันที่อนุมัติ [C2]
    ===================================================================== */
-import type { Group, Member, Payment, BillStatus, ISODate, CycleSegment, BillingCycleKind } from './types.ts';
+import type { Group, Member, Payment, BillStatus, ISODate, CycleSegment, BillingCycleKind, Category } from './types.ts';
 import { addDays, addMonthsKeepDay, diffDays, makeDate, monthIndex, monthStartOf, monthEndOf, parts, toISODateTH } from './date.ts';
 import { toSatang, fromSatang, splitShare, prorate, round2, type Satang } from './money.ts';
 
@@ -532,3 +532,70 @@ export function bucketByMonth(charges: Charge[]): Map<number, number> {
 }
 
 export { monthStartOf, monthEndOf };
+
+/* =====================================================================
+   [D2] แนวโน้มค่าใช้จ่ายแยกหมวด — โหมดรายเดือน (6 เดือน) / รายปี (3 ปี)
+     current  = ช่วงปัจจุบันถึงวันนี้ (นับเฉพาะยอดที่ถึงวันแล้ว [S3])
+     previous = ช่วงที่ใช้เทียบ
+       รายเดือน: เดือนก่อนทั้งเดือน (ตรงกับป้ายเทียบเดือนก่อนเดิม)
+       รายปี:   ปีก่อน ช่วงเดียวกัน (1 ม.ค. – วันเดียวกันของปีก่อน) → เทียบแฟร์
+   รับ charges ที่คิดไว้แล้ว (memberCharges / subscriptionCharges) → pure function
+   ===================================================================== */
+export type TrendMode = 'monthly' | 'yearly';
+export type CategoryAmounts = Record<Category, number>;
+export interface TrendBucket { label: string; total: number; byCategory: CategoryAmounts }
+export interface SpendingTrend { mode: TrendMode; buckets: TrendBucket[]; current: TrendBucket; previous: TrendBucket }
+
+export const TREND_MONTHS = 6;
+export const TREND_YEARS = 3;
+export const TREND_CATEGORIES: Category[] = ['Entertainment', 'Music', 'Productivity', 'Other'];
+const TREND_TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+/** ช่วงวันที่ต้องดึง charges มาให้ buildTrend */
+export function trendRange(mode: TrendMode, today: ISODate): { from: ISODate; to: ISODate } {
+  if (mode === 'monthly') return { from: monthStartOf(monthIndex(today) - (TREND_MONTHS - 1)), to: today };
+  return { from: monthStartOf((parts(today).y - (TREND_YEARS - 1)) * 12), to: today };
+}
+
+export function buildTrend(
+  charges: { c: Charge; category: Category }[],
+  today: ISODate,
+  mode: TrendMode,
+): SpendingTrend {
+  const zero = (): CategoryAmounts => ({ Entertainment: 0, Music: 0, Productivity: 0, Other: 0 });
+  const t = parts(today);
+  const nowIdx = monthIndex(today);
+  const n = mode === 'monthly' ? TREND_MONTHS : TREND_YEARS;
+  const sums: { label: string; s: CategoryAmounts }[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    sums.push({
+      label: mode === 'monthly' ? TREND_TH_MON[(((nowIdx - i) % 12) + 12) % 12] : String(t.y - i + 543),
+      s: zero(),
+    });
+  }
+  const prevSame = zero(); // รายปี: ปีก่อน ช่วงเดียวกัน (สตางค์)
+  for (const { c, category } of charges) {
+    if (c.date > today) continue;
+    const p = parts(c.date);
+    const s = toSatang(c.amount);
+    const pos = mode === 'monthly' ? n - 1 - (nowIdx - monthIndex(c.date)) : n - 1 - (t.y - p.y);
+    if (pos >= 0 && pos < n) sums[pos].s[category] += s;
+    if (mode === 'yearly' && p.y === t.y - 1 && (p.m < t.m || (p.m === t.m && p.d <= t.d))) prevSame[category] += s;
+  }
+  const toBucket = (label: string, s: CategoryAmounts): TrendBucket => {
+    const byCategory = zero();
+    let tot = 0;
+    for (const k of TREND_CATEGORIES) {
+      byCategory[k] = fromSatang(s[k]);
+      tot += s[k];
+    }
+    return { label, total: fromSatang(tot), byCategory };
+  };
+  const buckets = sums.map((x) => toBucket(x.label, x.s));
+  return {
+    mode,
+    buckets,
+    current: buckets[n - 1],
+    previous: mode === 'monthly' ? buckets[n - 2] : toBucket(String(t.y - 1 + 543), prevSame),
+  };
+}

@@ -191,3 +191,22 @@ eq(satangToDecimal(41900),'419.00','money: satang -> DECIMAL string');
  // แจ้งออกแล้ว: ไม่ถูกเรียกเก็บรอบปีถัดไป
  const left:any={...my,leaving:true,_leave_effective:'2027-01-01',left_date:'2027-01-01'};
  eq(memberCharges(gy,left,'2026-01-02','2027-12-31'),[],'Y1 left on 1 Jan -> no 2027 charge');}
+
+// ===== [D2] แนวโน้มแยกหมวด (buildTrend) =====
+{ const { buildTrend, trendRange } = await import('../src/shared/billing.ts');
+ const ch:any[]=[
+  {c:{date:'2026-08-25',amount:149},category:'Music'},
+  {c:{date:'2026-09-25',amount:149},category:'Music'},{c:{date:'2026-09-25',amount:1000},category:'Entertainment'},
+  {c:{date:'2026-10-15',amount:1333.33},category:'Entertainment'},{c:{date:'2026-10-25',amount:149},category:'Music'},
+  {c:{date:'2026-11-25',amount:149},category:'Music'},
+  {c:{date:'2025-03-01',amount:500},category:'Productivity'},{c:{date:'2025-11-01',amount:300},category:'Productivity'},
+ ];
+ const m=buildTrend(ch,'2026-10-25','monthly'), y=buildTrend(ch,'2026-10-25','yearly');
+ eq(m.buckets.map((b:any)=>b.label),['พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.'],'D2 monthly: 6 เดือนล่าสุด');
+ eq([m.current.total,m.current.byCategory.Entertainment,m.current.byCategory.Music],[1482.33,1333.33,149],'D2 monthly current = ต.ค. แยกหมวด');
+ eq([m.previous.label,m.previous.total],['ก.ย.',1149],'D2 monthly previous = เดือนก่อน');
+ eq(m.buckets.some((b:any)=>b.total>1482.33),false,'D2 ไม่นับยอดที่ยังไม่ถึงวัน (25 พ.ย.)');
+ eq(y.buckets.map((b:any)=>b.label),['2567','2568','2569'],'D2 yearly: 3 ปี (พ.ศ.)');
+ eq([y.previous.total,y.previous.byCategory.Productivity],[500,500],'D2 yearly previous = ปีก่อนช่วงเดียวกัน (ไม่นับ 1 พ.ย. 68)');
+ eq(y.buckets[1].total,800,'D2 yearly กราฟปีก่อน = ทั้งปี');
+ eq([trendRange('monthly','2026-10-25').from,trendRange('yearly','2026-10-25').from],['2026-05-01','2024-01-01'],'D2 ช่วงดึงข้อมูล'); }

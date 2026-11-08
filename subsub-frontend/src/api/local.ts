@@ -21,6 +21,7 @@ import {
   cycleMonths, isYearly, normalizeCycle, firstBillingDate, firstYearlyDate, currentCycleStart, nextCycleStart,
   upcomingDue, dueText, priceInfo, memberQuote, memberBillStatus, planLeave, normalizeFrom, billingDayOf,
   rescheduleCycles, sharesAt, memberCharges, subscriptionCharges, bucketByMonth, soloPayStatus,
+  buildTrend, trendRange, type TrendMode, type SpendingTrend,
   renewNeeded, leaveCancellable, shareAt, RENEW_CLOSE_BEFORE_DAYS, type Charge,
 } from '../shared/billing';
 import { session } from './session';
@@ -802,6 +803,14 @@ export const localSource: DataSource = {
       out.push({ month: TH_MON[((idx % 12) + 12) % 12], total: Math.round(totals.get(idx) ?? 0) });
     }
     return out;
+  },
+
+  /** [D2] เหมือน backend getSpendingTrend */
+  async getSpendingTrend(mode: TrendMode): Promise<SpendingTrend> {
+    runDailyJobs();
+    const today = todayTH();
+    const { from, to } = trendRange(mode, today);
+    return buildTrend(myCharges(from, to), today, mode);
   },
 };
 

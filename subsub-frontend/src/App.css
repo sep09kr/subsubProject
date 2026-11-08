@@ -966,3 +966,18 @@ body{
 .mrenew-actions .btn.danger{height:auto}
 .mowe.ok{background:#EAF6EB;border-color:#B7DDB9;color:#2E7D32}
 .modal .sub{white-space:pre-line}
+
+/* [D2] อินไซต์แนวโน้ม + ป้ายเพิ่ม/ลดรายหมวด + คำอธิบายกราฟแท่งซ้อน */
+.dash-insights{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dash-ins{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--ink)}
+.dash-ins-ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  font-size:12px;font-weight:800;background:#EEF1F4;color:#4A5560}
+.dash-ins.up .dash-ins-ic{background:#FFF1E0;color:#C7600A}
+.dash-ins.down .dash-ins-ic{background:#E5F5EA;color:#1F8A3B}
+.dash-chg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px}
+.dash-chg.up{background:#FFF1E0;color:#C7600A}
+.dash-chg.down{background:#E5F5EA;color:#1F8A3B}
+.dash-chg.same{background:#EEF1F4;color:#4A5560}
+.dash-stack-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--ink-2)}
+.dash-stack-legend span{display:inline-flex;align-items:center;gap:6px}
+.dash-stack-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}

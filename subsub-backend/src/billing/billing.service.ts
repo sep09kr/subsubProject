@@ -33,7 +33,11 @@ import {
   soloPayStatus,
   subscriptionCharges,
   upcomingDue,
+  buildTrend,
+  trendRange,
   type Charge,
+  type SpendingTrend,
+  type TrendMode,
 } from '../common/billing/billing.engine';
 import { monthIndex, monthStartOf, nowDate, parts, todayTH, toISODateTH } from '../common/billing/date.util';
 import { fromSatang, toSatang } from '../common/billing/money';
@@ -547,5 +551,13 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       out.push({ month: TH_MON[((idx % 12) + 12) % 12], total: Math.round(totals.get(idx) ?? 0) });
     }
     return out;
+  }
+
+  /** [D2] แนวโน้มค่าใช้จ่ายแยกหมวด — รายเดือน 6 เดือน / รายปี 3 ปี + ช่วงที่ใช้เทียบ */
+  async getSpendingTrend(uid: string, mode: TrendMode): Promise<SpendingTrend> {
+    await this.ensureFresh();
+    const today = todayTH();
+    const { from, to } = trendRange(mode, today);
+    return buildTrend(await this.myCharges(uid, from, to), today, mode);
   }
 }

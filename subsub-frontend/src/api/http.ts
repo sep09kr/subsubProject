@@ -68,5 +68,6 @@ export function createHttpSource(baseUrl: string): DataSource {
 
     getDashboard:     (year)      => req('GET', `/api/dashboard${year ? `?year=${year}` : ''}`),
     getSpendingHistory: ()        => req('GET', '/api/dashboard/history'),
+    getSpendingTrend: (mode)      => req('GET', `/api/dashboard/trend?mode=${mode}`),
   };
 }

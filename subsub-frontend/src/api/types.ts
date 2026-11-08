@@ -15,7 +15,7 @@ import type {
   Subscription, SubscriptionInput, DashboardData, ISODate, LeftReason, Category,
   JoinResult, JoinStatus,
 } from '../shared/types';
-import type { MemberQuote } from '../shared/billing';
+import type { MemberQuote, SpendingTrend, TrendMode } from '../shared/billing';
 
 /** โปรไฟล์จาก LIFF (liff.getProfile) */
 export interface LineProfile {
@@ -116,4 +116,6 @@ export interface DataSource {
   /* ---------- Dashboard ---------- */
   getDashboard(year?: number): Promise<DashboardData>;
   getSpendingHistory(): Promise<{ month: string; total: number }[]>;
+  /** [D2] แนวโน้มแยกหมวด รายเดือน 6 เดือน / รายปี 3 ปี */
+  getSpendingTrend(mode: TrendMode): Promise<SpendingTrend>;
 }

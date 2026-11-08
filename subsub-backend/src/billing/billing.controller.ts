@@ -23,6 +23,12 @@ export class DashboardController {
   history(@CurrentUser() me: User) {
     return this.billing.getSpendingHistory(me.id);
   }
+
+  /** GET /api/dashboard/trend?mode=monthly|yearly — แนวโน้มแยกหมวด [D2] */
+  @Get('trend')
+  trend(@CurrentUser() me: User, @Query('mode') mode?: string) {
+    return this.billing.getSpendingTrend(me.id, mode === 'yearly' ? 'yearly' : 'monthly');
+  }
 }
 
 @Controller('billing')
