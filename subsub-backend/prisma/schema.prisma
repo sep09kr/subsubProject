@@ -195,7 +195,7 @@ model GroupMember {
 
 /// รอบบิลของกลุ่ม (1 แถว = 1 รอบ) — สำหรับอ้างอิง/ประวัติราคาต่อรอบ
 model BillingCycle {
-  id            String   @id @default(uuid()) @map("cycle_id")
+  id            String   @id @default(uuid()) @map("history_id")
   groupId       String   @map("group_id")
   period        Int // ลำดับรอบ นับต่อเนื่องข้ามตาราง (cycleIndexAt + 1)
   startedAt     DateTime @map("started_at") @db.Date // วันเริ่มรอบ (= วันครบกำหนด D0)
@@ -208,7 +208,7 @@ model BillingCycle {
   payments Payment[]
 
   @@unique([groupId, period])
-  @@map("billing_cycle")
+  @@map("billing_history")
 }
 
 /// การชำระเงิน / สลิป (1 แถว = ส่ง 1 ครั้ง — ส่งใหม่หลังถูกปฏิเสธ = แถวใหม่)
@@ -216,7 +216,7 @@ model Payment {
   id           String        @id @default(uuid()) @map("payment_id")
   groupId      String        @map("group_id")
   userId       String        @map("user_id")
-  cycleId      String?       @map("cycle_id") // FK ไป BillingCycle (รอบที่จ่าย — v5 อ้างรอบด้วย cycle_id)
+  cycleId      String?       @map("history_id") // FK ไป BillingCycle (รอบที่จ่าย — v5 อ้างรอบด้วย cycle_id)
   kind         PaymentKind   @default(CYCLE) @map("type") // JOIN / CYCLE
   amount       Decimal       @db.Decimal(10, 2) // backend คำนวณเอง ห้ามเชื่อยอดจาก frontend
   slipUrl      String        @map("slip_url") // URL รูปสลิป (อัปโหลดขึ้น storage)

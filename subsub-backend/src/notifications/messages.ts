@@ -278,21 +278,23 @@ export const memberLeftMember = (p: { group: string }) =>
    ===================================================================== */
 
 /** 15 · BILL_DUE_3D (ส่วนตัว) */
-export const subDue3d = (p: { service: string; amount: number; due: ISODate }) =>
+export const subDue3d = (p: { service: string; amount: number; due: ISODate; sid: string }) =>
   join(
     'อีก 3 วัน จะถึงกำหนดชำระค่าบริการ',
     '',
     `บริการ ${p.service} ของคุณจะครบกำหนดชำระในวันที่ ${thDate(p.due)}`,
     `ยอดชำระ: ${baht(p.amount)} บาท`,
+    go('จ่ายเงินแล้ว', page.sub(p.sid)),
   );
 
 /** 16 · BILL_DUE_TODAY (ส่วนตัว) */
-export const subDueToday = (p: { service: string; amount: number }) =>
+export const subDueToday = (p: { service: string; amount: number; sid: string }) =>
   join(
     'วันนี้! ครบกำหนดชำระค่าบริการ',
     '',
     `วันนี้เป็นวันครบกำหนดชำระค่าบริการ ${p.service} ของคุณ`,
     `ยอดที่ต้องชำระ: ${baht(p.amount)} บาท`,
+    go('จ่ายเงินแล้ว', page.sub(p.sid)),
   );
 
 /* =====================================================================
@@ -397,12 +399,13 @@ export const billDue7d = (p: { group: string; amount: number; due: ISODate; gid:
   );
 
 /** E2 · BILL_DUE_7D — อีก 7 วัน รอบรายปี (ส่วนตัว) */
-export const subDue7d = (p: { service: string; amount: number; due: ISODate }) =>
+export const subDue7d = (p: { service: string; amount: number; due: ISODate; sid: string }) =>
   join(
     'อีก 7 วัน ถึงรอบจ่ายรายปีแล้ว',
     '',
     `บริการ ${p.service} ของคุณจะครบกำหนดวันที่ ${thDate(p.due)}`,
     `ยอดชำระ: ${baht(p.amount)} บาท`,
+    go('จ่ายเงินแล้ว', page.sub(p.sid)),
   );
 
 /** G · GROUP_FULL — กลุ่มเต็ม (ถึงโฮสต์) */

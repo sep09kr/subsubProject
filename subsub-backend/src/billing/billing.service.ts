@@ -335,10 +335,10 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         refDate: due.date,
         type: yearly7 ? 'BILL_DUE_7D' : due.days === 3 ? 'BILL_DUE_3D' : 'BILL_DUE_TODAY',
         text: yearly7
-          ? msg.subDue7d({ service: s.service_name, amount, due: due.date })
+          ? msg.subDue7d({ service: s.service_name, amount, due: due.date, sid: s.sub_id })
           : due.days === 3
-            ? msg.subDue3d({ service: s.service_name, amount, due: due.date })
-            : msg.subDueToday({ service: s.service_name, amount }),
+            ? msg.subDue3d({ service: s.service_name, amount, due: due.date, sid: s.sub_id })
+            : msg.subDueToday({ service: s.service_name, amount, sid: s.sub_id }),
       });
     }
 
